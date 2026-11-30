@@ -29,8 +29,10 @@ Aplicación interna de Ferlu; mantener separado el perímetro LumoTech.
 | Documentación de la empresa `/documentacion` | En producción desde 2026-11-26 (PR #2, merge `e641d49`) | Migración `20261125210000_documentacion_empresa.sql` aplicada; 47 fichas = 47 objetos en el bucket privado `documentacion-empresa`, 47 SHA-256 distintos, 0 huérfanos, 19.162.237 bytes iguales a los originales; acceso verificado: Luis 1, admin_op/empleado/gestores 0 |
 | Cierre de reparto: abonos en negativo | Base de datos en producción desde 2026-11-27; pantalla en este commit | Migración `20261127124500_cierre_abono_negativo.sql`: deuda acepta negativo y efectivo −1 sigue rechazado (probado con rollback). El volcado de deuda y los descuadres de Cobros pasan de `importe > 0` a `importe <> 0`. Si el último albarán del cliente sale en negativo, la línea se rellena sola como deuda |
 | Coste fijo HUEVOS L | 1,99 EUR/docena en producción desde 2026-11-24 | `manager_costes_manuales_nombre` (`huevos l docena`, `docena huevos l`) |
+| Sorteo de vacaciones 2027 | Ocho turnos aprobados en producción | Trabajadores → Vacaciones → 2027. Filas en `trabajadores_vacaciones` con la nota `Sorteo de vacaciones 2027 · 30/11/2026`. |
 
 ## Decisiones (con motivo)
+- 2026-11-30 (Luis): dos turnos por trabajador, cada uno de 14 días naturales de lunes a domingo. Los turnos que empezaban en martes o miércoles se ajustaron al lunes de esa semana.
 - 2026-11-27 (Luis): un albarán de Holded en negativo (abono por devolución, caso MOOSA BAY A263031 = −30,66 €) entra en el cierre tal cual, como deuda, para que cuadre con Holded y Cobros. Efectivo y tarjeta siguen sin admitir negativos.
 - 2026-11-26 (Luis): la Documentación la ve SOLO Luis: ni Álvaro (admin_op), ni trabajadores, ni gestorías, ni nadie de LumoTech. Se controla con la lista `documentacion_acceso` (vacía en el repo; alta como dato) y `puede_ver_documentacion()`; en el menú solo aparece a `admin_full`.
 - 2026-11-25: bucket propio `documentacion-empresa`, no `gestoria-documentos` (el gestor Gedofu lee ese).
@@ -47,6 +49,7 @@ Aplicación interna de Ferlu; mantener separado el perímetro LumoTech.
 - No evaluado en esta consulta.
 
 ## Pruebas
+- 2026-11-30: lectura en producción confirma ocho turnos aprobados, 112 días, sin solapamientos ni periodos de julio a septiembre. `trabajadores_vacaciones_resumen_anual(2027)` devuelve 28 días aprobados para cada una de las cuatro fichas.
 - 2026-11-27 abonos en el cierre: Álvaro Gómez recibió 16 errores 400 (importe_check) entre las 11:54 y las 11:58 por MOOSA BAY −30,66. Tras la migración, la línea en deuda con −30,66 se inserta y la de efectivo con −1 se rechaza (transacciones deshechas). tsc -b, eslint y vite build en verde.
 - 2026-11-26 `/documentacion`: Vercel `success` para `e641d49`; el bundle servido contiene `DocumentacionPage`; con la sesión de Luis la página muestra 47 documentos y 9 categorías; el Modelo 200 descargado por URL firmada coincide en SHA-256 con el original; anónimo recibe 401. Tras desplegar, la PWA puede mostrar 404 hasta que se actualiza su service worker (recargar).
 - 2026-11-24: `informe_margen_diario('2026-11-23')` pasa de 28,6 % a 35,7 % (434,40 / 1.217,56 €), cuadrado al céntimo; Dashboard, top clientes y top productos de Manager por debajo de 0,5 s tras `ANALYZE` de la tabla nueva.
