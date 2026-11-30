@@ -186,6 +186,11 @@ export function EmpleadoVacacionesView({ empleado }: { empleado: EmpleadoPropio 
                     {resumen.dias_anuales} totales − {resumen.dias_descontados_festivos} por festivos no trabajados
                   </div>
                 )}
+                {total > resumen.dias_anuales && (
+                  <div className="mt-1 text-xs text-[var(--ink-mute)]">
+                    {resumen.dias_anuales} de base + {total - resumen.dias_anuales} por festivos trabajados
+                  </div>
+                )}
               </div>
               <div className="grid grid-cols-3 gap-2 text-center text-xs">
                 <div className="emp-kpi-tile">

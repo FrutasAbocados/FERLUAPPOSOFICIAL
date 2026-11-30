@@ -38,9 +38,10 @@ export function CalendarioVacacionesEquipo({ anio, mes, onMesChange }: {
     queryFn: async () => {
       const [periodos, empleados, socios] = await Promise.all([
         supabase.from('trabajadores_vacaciones')
-          .select('id, empleado_id, fecha_inicio, fecha_fin, estado, empleados(nombre)')
+          .select('id, empleado_id, fecha_inicio, fecha_fin, estado, empleados!inner(nombre)')
+          .eq('empleados.participa_vacaciones', true)
           .lte('fecha_inicio', fin).gte('fecha_fin', inicio).order('fecha_inicio'),
-        supabase.from('empleados').select('id, nombre').order('id'),
+        supabase.from('empleados').select('id, nombre').eq('participa_vacaciones', true).order('id'),
         supabase.from('socios_vacaciones').select('id, socio, fecha_inicio, fecha_fin')
           .lte('fecha_inicio', fin).gte('fecha_fin', inicio).order('fecha_inicio'),
       ])

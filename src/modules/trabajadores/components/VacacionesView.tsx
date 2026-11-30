@@ -210,7 +210,9 @@ export function VacacionesView() {
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-3)]">Trabajadores</p>
           <h1 className="font-display text-2xl font-bold text-[var(--color-ink)] md:text-3xl">Vacaciones</h1>
           <p className="mt-0.5 text-sm text-[var(--color-ink-2)]">
-            Pack 1 = 60 días · Pack 2 = 48 días · Año natural · Festivo NO trabajado = −2 días automático.
+            {anio === 2027
+              ? '30 días de base · +2 días por cada festivo trabajado.'
+              : 'Cupo anual y ajustes por festivos por trabajador.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -250,6 +252,7 @@ export function VacacionesView() {
       <ul className="space-y-3">
         {data?.map(t => {
           const total = t.dias_anuales_efectivos
+          const bonificados = Math.max(0, total - t.dias_anuales)
           const disf = Math.min(t.disfrutados, total)
           const apr = Math.min(t.aprobados, Math.max(0, total - disf))
           const pend = Math.min(t.pendientes, Math.max(0, total - disf - apr))
@@ -266,9 +269,9 @@ export function VacacionesView() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold text-[var(--color-ink)]">{t.nombre}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${t.pack === 1 ? 'bg-[var(--mint-glow)] text-[var(--mint)]' : 'bg-[oklch(92%_.08_82_/_0.85)] text-[var(--color-primary)] dark:bg-[oklch(28%_.08_72_/_0.42)]'}`}>
+                    {anio !== 2027 && <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${t.pack === 1 ? 'bg-[var(--mint-glow)] text-[var(--mint)]' : 'bg-[oklch(92%_.08_82_/_0.85)] text-[var(--color-primary)] dark:bg-[oklch(28%_.08_72_/_0.42)]'}`}>
                       Pack {t.pack}
-                    </span>
+                    </span>}
                   </div>
                   <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--color-surface-2)]">
                     <div className="flex h-full">
@@ -284,6 +287,9 @@ export function VacacionesView() {
                     <span><span className="inline-block h-2 w-2 rounded-full bg-amber-300 align-middle" /> {t.pendientes} pend.</span>
                     {t.festivos_no_trabajados > 0 && (
                       <span className="text-[var(--coral)]">−{t.dias_descontados_festivos} festivos ({t.festivos_no_trabajados})</span>
+                    )}
+                    {bonificados > 0 && (
+                      <span className="text-[var(--mint)]">+{bonificados} días por festivos trabajados</span>
                     )}
                   </div>
                 </div>
@@ -480,7 +486,7 @@ function FestivosCalendario({ anio }: { anio: number }) {
   return (
     <div className="mt-2 overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
       <div className="border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2 text-[11px] text-[var(--color-ink-3)]">
-        Click en cada celda cicla: sin marcar · trabajado · no trabajado (−2 días).
+        Pulsa cada celda para alternar entre sin marcar, trabajado y no trabajado.
       </div>
       <ul className="divide-y divide-[var(--color-border)]">
         {porFecha.map((f) => (
@@ -513,7 +519,7 @@ function FestivosCalendario({ anio }: { anio: number }) {
                 >
                   <span className="truncate font-medium">{fila.empleado_nombre}</span>
                   <span className="shrink-0 font-bold">
-                    {fila.trabajado === true ? '✓ Trab.' : fila.trabajado === false ? '✗ −2d' : '·'}
+                    {fila.trabajado === true ? '✓ Trab.' : fila.trabajado === false ? '✗ No trab.' : '·'}
                   </span>
                 </button>
               ))}

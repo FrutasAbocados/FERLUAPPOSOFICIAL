@@ -30,8 +30,10 @@ Aplicación interna de Ferlu; mantener separado el perímetro LumoTech.
 | Cierre de reparto: abonos en negativo | Base de datos en producción desde 2026-11-27; pantalla en este commit | Migración `20261127124500_cierre_abono_negativo.sql`: deuda acepta negativo y efectivo −1 sigue rechazado (probado con rollback). El volcado de deuda y los descuadres de Cobros pasan de `importe > 0` a `importe <> 0`. Si el último albarán del cliente sale en negativo, la línea se rellena sola como deuda |
 | Coste fijo HUEVOS L | 1,99 EUR/docena en producción desde 2026-11-24 | `manager_costes_manuales_nombre` (`huevos l docena`, `docena huevos l`) |
 | Sorteo de vacaciones 2027 | Ocho turnos aprobados en producción | Trabajadores → Vacaciones → 2027. Filas en `trabajadores_vacaciones` con la nota `Sorteo de vacaciones 2027 · 30/11/2026`. |
+| Cupos y festivos de 2027 | Cupo base de 30 días confirmado en producción. Bonificación y exclusión de Repartidor extra probadas localmente, pendientes de publicar. | `trabajadores_vacaciones_cupos_anuales` y migración `20261130140000_vacaciones_bonificar_festivos.sql` |
 
 ## Decisiones (con motivo)
+- 2026-11-30 (Luis): para los cuatro trabajadores del sorteo, 30 días de base en 2027 y 2 días adicionales por cada festivo marcado como trabajado. Repartidor extra se oculta de Vacaciones para conservar su ficha operativa.
 - 2026-11-30 (Luis): dos turnos por trabajador, cada uno de 14 días naturales de lunes a domingo. Los turnos que empezaban en martes o miércoles se ajustaron al lunes de esa semana.
 - 2026-11-27 (Luis): un albarán de Holded en negativo (abono por devolución, caso MOOSA BAY A263031 = −30,66 €) entra en el cierre tal cual, como deuda, para que cuadre con Holded y Cobros. Efectivo y tarjeta siguen sin admitir negativos.
 - 2026-11-26 (Luis): la Documentación la ve SOLO Luis: ni Álvaro (admin_op), ni trabajadores, ni gestorías, ni nadie de LumoTech. Se controla con la lista `documentacion_acceso` (vacía en el repo; alta como dato) y `puede_ver_documentacion()`; en el menú solo aparece a `admin_full`.
@@ -46,9 +48,11 @@ Aplicación interna de Ferlu; mantener separado el perímetro LumoTech.
 - Faltan en Gmail: modelo 202, cuentas anuales depositadas, 115 2T/3T 2026; pedir a Gedofu si existen.
 
 ## Pendiente técnico (orden)
+- Aplicar `20261130140000_vacaciones_bonificar_festivos.sql` con acceso de escritura en Supabase Ferlu, verificar los saldos y publicar las vistas de Vacaciones.
 - No evaluado en esta consulta.
 
 ## Pruebas
+- 2026-11-30: el resumen anual de producción devuelve 30 días de cupo y 2 disponibles para las cuatro fichas. PostgreSQL local verificó la bonificación de un festivo trabajado, el saldo al corregir la marca, las reglas de 2026, la exclusión del extra y los 14 festivos de Málaga. Build, ESLint de los componentes editados y 81 pruebas unitarias en verde.
 - 2026-11-30: lectura en producción confirma ocho turnos aprobados, 112 días, sin solapamientos ni periodos de julio a septiembre. `trabajadores_vacaciones_resumen_anual(2027)` devuelve 28 días aprobados para cada una de las cuatro fichas.
 - 2026-11-27 abonos en el cierre: Álvaro Gómez recibió 16 errores 400 (importe_check) entre las 11:54 y las 11:58 por MOOSA BAY −30,66. Tras la migración, la línea en deuda con −30,66 se inserta y la de efectivo con −1 se rechaza (transacciones deshechas). tsc -b, eslint y vite build en verde.
 - 2026-11-26 `/documentacion`: Vercel `success` para `e641d49`; el bundle servido contiene `DocumentacionPage`; con la sesión de Luis la página muestra 47 documentos y 9 categorías; el Modelo 200 descargado por URL firmada coincide en SHA-256 con el original; anónimo recibe 401. Tras desplegar, la PWA puede mostrar 404 hasta que se actualiza su service worker (recargar).
