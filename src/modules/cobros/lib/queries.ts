@@ -27,8 +27,6 @@ const KEYS = {
 
 // ─── Clientes ───────────────────────────────────────────────────
 
-const STALE_COBROS_2M = 2 * 60_000
-
 export function useClientes() {
   return useQuery({
     queryKey: KEYS.clientes,
