@@ -8,47 +8,49 @@ import {
   Receipt,
   TrendingUp,
 } from 'lucide-react'
-import { useClientesResumen, useMovimientos } from '../lib/queries'
+import { useClientesResumen, useMovimientosPendientes, useMovimientosRecientes } from '../lib/queries'
 import { eur, estadoMovimiento, importePendiente } from '../lib/utils'
 import { Card } from '@/shared/components/ui/card'
 
 export function Dashboard() {
   const { resumen, isLoading } = useClientesResumen()
-  const movs = useMovimientos()
+  const pendientesQ = useMovimientosPendientes()
+  const recientesQ = useMovimientosRecientes(6)
 
   const kpis = useMemo(() => {
-    const all = movs.data ?? []
+    const pendientes = (pendientesQ.data ?? []).filter((m) => !m.pagado)
+    const recientes = recientesQ.data ?? []
     const today = new Date()
     const monthStart = startOfMonth(today)
-    const pendientes = all.filter((m) => !m.pagado)
-    const totalPendiente = pendientes.reduce((s, m) => s + importePendiente(m), 0)
-    const vencidos = pendientes.filter((m) => estadoMovimiento(m) === 'Vencido')
-    const totalVencido = vencidos.reduce((s, m) => s + importePendiente(m), 0)
-    const proximos = pendientes.filter((m) => estadoMovimiento(m) === 'Próximo')
-    const totalProximo = proximos.reduce((s, m) => s + importePendiente(m), 0)
-    const cobradoMes = all
-      .filter((m) => m.fecha_cobro && !isBefore(parseISO(m.fecha_cobro), monthStart))
-      .reduce((s, m) => s + Number(m.importe_cobrado ?? 0), 0)
-    const antMedia =
-      pendientes.length === 0
-        ? 0
-        : Math.round(
-            pendientes.reduce(
-              (s, m) => s + Math.max(0, differenceInCalendarDays(today, parseISO(m.fecha_factura))),
-              0,
-            ) / pendientes.length,
-          )
-
-    // Aging
+    let totalPendiente = 0
+    let totalVencido = 0
+    let totalProximo = 0
+    let numVencidas = 0
+    let sumAntig = 0
     const agingBuckets = { '0-7': 0, '8-30': 0, '31-60': 0, '61+': 0 }
+
     for (const m of pendientes) {
-      const d = Math.max(0, differenceInCalendarDays(today, parseISO(m.fecha_factura)))
       const imp = importePendiente(m)
+      totalPendiente += imp
+      const est = estadoMovimiento(m)
+      if (est === 'Vencido') {
+        totalVencido += imp
+        numVencidas++
+      } else if (est === 'Próximo') {
+        totalProximo += imp
+      }
+      const d = Math.max(0, differenceInCalendarDays(today, parseISO(m.fecha_factura)))
+      sumAntig += d
       if (d <= 7) agingBuckets['0-7'] += imp
       else if (d <= 30) agingBuckets['8-30'] += imp
       else if (d <= 60) agingBuckets['31-60'] += imp
       else agingBuckets['61+'] += imp
     }
+
+    const cobradoMes = recientes
+      .filter((m) => m.fecha_cobro && !isBefore(parseISO(m.fecha_cobro), monthStart))
+      .reduce((s, m) => s + Number(m.importe_cobrado ?? 0), 0)
+    const antMedia = pendientes.length === 0 ? 0 : Math.round(sumAntig / pendientes.length)
 
     return {
       totalPendiente,
@@ -56,11 +58,11 @@ export function Dashboard() {
       totalProximo,
       cobradoMes,
       numPendientes: pendientes.length,
-      numVencidas: vencidos.length,
+      numVencidas,
       antMedia,
       agingBuckets,
     }
-  }, [movs.data])
+  }, [pendientesQ.data, recientesQ.data])
 
   const topClientes = useMemo(() => {
     return [...resumen]
@@ -70,7 +72,7 @@ export function Dashboard() {
   }, [resumen])
 
   const ventas6m = useMemo(() => {
-    const all = movs.data ?? []
+    const all = recientesQ.data ?? []
     const buckets = new Map<string, { facturado: number; cobrado: number }>()
     const today = new Date()
     for (let i = 5; i >= 0; i--) {
@@ -87,9 +89,9 @@ export function Dashboard() {
       }
     }
     return Array.from(buckets.entries()).map(([k, v]) => ({ mes: k.slice(2), ...v }))
-  }, [movs.data])
+  }, [recientesQ.data])
 
-  if (isLoading || movs.isLoading) {
+  if (isLoading || pendientesQ.isLoading) {
     return <div className="p-6 text-sm text-[var(--color-ink-3)]">Cargando…</div>
   }
 

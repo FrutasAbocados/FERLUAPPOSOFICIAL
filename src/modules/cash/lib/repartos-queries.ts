@@ -5,8 +5,11 @@ import type {
   EmpleadoOpt,
   GastoInput,
   Jornada,
+  JornadaConDetalle,
   JornadaGasto,
+  JornadaGastoResumen,
   JornadaLinea,
+  JornadaLineaResumen,
   LineaInput,
 } from './repartos-types'
 
@@ -14,14 +17,19 @@ import type {
 export function useEmpleadosActivos() {
   return useQuery({
     queryKey: ['repartos', 'empleados-activos'] as const,
+    staleTime: 5 * 60_000,
     queryFn: async (): Promise<EmpleadoOpt[]> => {
       const { data, error } = await supabase
         .from('empleados_equipo')
-        .select('id, nombre, activo')
+        .select('id, nombre, activo, mostrar_cierre_dia')
         .eq('activo', true)
         .order('nombre', { ascending: true })
       if (error) throw error
-      return (data ?? []).map((r) => ({ id: String(r.id), nombre: String(r.nombre) }))
+      return (data ?? []).map((r) => ({
+        id: String(r.id),
+        nombre: String(r.nombre),
+        mostrar_cierre_dia: Boolean(r.mostrar_cierre_dia),
+      }))
     },
   })
 }
@@ -93,6 +101,32 @@ export function useJornadasDia(fecha: string) {
         .order('created_at', { ascending: true })
       if (error) throw error
       return (data ?? []) as Jornada[]
+    },
+  })
+}
+
+// ── Jornadas del día con líneas y gastos embebidos (1 sola petición) ─────
+// Elimina la cascada N+1 de CierreDiaPage (antes 1 + 2N + 3 queries por día).
+export function useJornadasDiaConDetalle(fecha: string) {
+  return useQuery({
+    queryKey: ['repartos', 'jornadas-dia-detalle', fecha] as const,
+    enabled: !!fecha,
+    queryFn: async (): Promise<JornadaConDetalle[]> => {
+      const { data, error } = await supabase
+        .from('repartos_jornada')
+        .select('*, repartos_jornada_lineas(importe, forma_pago), repartos_jornada_gastos(importe, metodo_pago)')
+        .eq('fecha', fecha)
+        .order('created_at', { ascending: true })
+      if (error) throw error
+      type RawRow = Jornada & {
+        repartos_jornada_lineas?: JornadaLineaResumen[] | null
+        repartos_jornada_gastos?: JornadaGastoResumen[] | null
+      }
+      return ((data ?? []) as RawRow[]).map(({ repartos_jornada_lineas, repartos_jornada_gastos, ...jornada }) => ({
+        ...jornada,
+        lineas: repartos_jornada_lineas ?? [],
+        gastos: repartos_jornada_gastos ?? [],
+      }))
     },
   })
 }

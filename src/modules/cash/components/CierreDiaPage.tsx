@@ -7,13 +7,13 @@ import { Input } from '@/shared/components/ui/input'
 import { euros } from '../lib/format'
 import {
   useEmpleadosActivos,
-  useEmpleadosSiempreCierre,
-  useJornadaGastos,
-  useJornadaLineas,
-  useJornadasDia,
-  useResumenDia,
+  useJornadasDiaConDetalle,
 } from '../lib/repartos-queries'
-import type { Jornada } from '../lib/repartos-types'
+import {
+  calcularResumenDiaDesdeJornadas,
+  calcularResumenJornada,
+} from '../lib/repartos-resumen'
+import type { Jornada, JornadaConDetalle } from '../lib/repartos-types'
 import { JornadaModal } from './JornadaModal'
 
 export function CierreDiaPage() {
@@ -23,11 +23,21 @@ export function CierreDiaPage() {
   const [creatingEmpleadoId, setCreatingEmpleadoId] = useState<string | undefined>(undefined)
 
   const empleados = useEmpleadosActivos()
-  const siempreCierre = useEmpleadosSiempreCierre()
-  const jornadas = useJornadasDia(fecha)
+  const jornadas = useJornadasDiaConDetalle(fecha)
+
+  const empleadosPorId = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const e of empleados.data ?? []) map.set(e.id, e.nombre)
+    return map
+  }, [empleados.data])
+
+  const siempreCierre = useMemo(
+    () => (empleados.data ?? []).filter((e) => e.mostrar_cierre_dia),
+    [empleados.data],
+  )
 
   const empleadoNombre = (id: string) =>
-    empleados.data?.find((e) => e.id === id)?.nombre ?? '— sin nombre —'
+    empleadosPorId.get(id) ?? '— sin nombre —'
 
   const fechaLabel = useMemo(
     () =>
@@ -65,7 +75,7 @@ export function CierreDiaPage() {
         (() => {
           const jornadasDelDia = jornadas.data ?? []
           const idsConJornada = new Set(jornadasDelDia.map(j => j.empleado_id))
-          const sinJornada = (siempreCierre.data ?? []).filter(e => !idsConJornada.has(e.id))
+          const sinJornada = siempreCierre.filter(e => !idsConJornada.has(e.id))
           const hayAlgo = jornadasDelDia.length > 0 || sinJornada.length > 0
           if (!hayAlgo) {
             return (
@@ -94,7 +104,7 @@ export function CierreDiaPage() {
                   <p className="text-xs text-[var(--color-ink-3)]">Sin jornada — pulsa para registrar horas</p>
                 </button>
               ))}
-              <ResumenDia fecha={fecha} />
+              <ResumenDia jornadas={jornadasDelDia} />
             </div>
           )
         })()
@@ -124,40 +134,14 @@ function JornadaCard({
   empleadoNombre,
   onClick,
 }: {
-  jornada: Jornada
+  jornada: JornadaConDetalle
   empleadoNombre: string
   onClick: () => void
 }) {
-  const lineas = useJornadaLineas(jornada.id)
-  const gastos = useJornadaGastos(jornada.id)
-  const stats = useMemo(() => {
-    const list = lineas.data ?? []
-    const total = list.reduce((s, l) => s + Number(l.importe), 0)
-    const efectivo = list
-      .filter((l) => l.forma_pago === 'efectivo')
-      .reduce((s, l) => s + Number(l.importe), 0)
-    const tarjeta = list
-      .filter((l) => l.forma_pago === 'tarjeta')
-      .reduce((s, l) => s + Number(l.importe), 0)
-    const deuda = list
-      .filter((l) => l.forma_pago === 'deuda')
-      .reduce((s, l) => s + Number(l.importe), 0)
-    const totalGastos = (gastos.data ?? [])
-      .filter((g) => g.metodo_pago === 'efectivo')
-      .reduce((s, g) => s + Number(g.importe), 0)
-    const monedas = Number(jornada.efectivo_monedas ?? 0)
-    return {
-      count: list.length,
-      total,
-      efectivo,
-      gastos: totalGastos,
-      efectivoNeto: efectivo - totalGastos,
-      monedas,
-      efectivoNetoSinMonedas: efectivo - totalGastos - monedas,
-      tarjeta,
-      deuda,
-    }
-  }, [lineas.data, gastos.data, jornada.efectivo_monedas])
+  const stats = useMemo(
+    () => calcularResumenJornada(jornada.lineas, jornada.gastos, jornada.efectivo_monedas),
+    [jornada.lineas, jornada.gastos, jornada.efectivo_monedas],
+  )
 
   const horas =
     jornada.hora_inicio && jornada.hora_fin
@@ -239,10 +223,9 @@ function Mini({
   )
 }
 
-function ResumenDia({ fecha }: { fecha: string }) {
-  const resumen = useResumenDia(fecha)
-  if (resumen.isLoading || !resumen.data) return null
-  const { total, efectivo, gastos, efectivoNeto, monedas, efectivoNetoSinMonedas, tarjeta, deuda, count } = resumen.data
+function ResumenDia({ jornadas }: { jornadas: JornadaConDetalle[] }) {
+  const resumen = useMemo(() => calcularResumenDiaDesdeJornadas(jornadas), [jornadas])
+  const { total, efectivo, gastos, efectivoNeto, monedas, efectivoNetoSinMonedas, tarjeta, deuda, count } = resumen
   if (count === 0) return null
   return (
     <div className="ao-card p-4">

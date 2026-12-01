@@ -1,21 +1,30 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { AlertTriangle, BarChart3, Clock, LayoutGrid, ListChecks, Plus, Upload, Wallet } from 'lucide-react'
 import { PageTopbar } from '@/shared/components/PageTopbar'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/components/ui/button'
 import { Dashboard } from './components/Dashboard'
-import { ClientesView } from './components/ClientesView'
-import { ListadoFacturas } from './components/ListadoFacturas'
-import { Importador } from './components/Importador'
-import { ExportPanel } from './components/ExportPanel'
 import { CobrarModal } from './components/CobrarModal'
 import { NuevoMovimientoModal } from './components/NuevoMovimientoModal'
 import { ClienteDetalleModal } from './components/ClienteDetalleModal'
 import { DescuadresCierre } from './components/DescuadresCierre'
-import { useClientes, useMovimientos } from './lib/queries'
+import { useClientes, useMovimientosPendientes } from './lib/queries'
 import { estadoMovimiento, importePendiente } from './lib/utils'
 import type { TipoMovimiento } from './lib/types'
 import { eurosShort } from '@/shared/lib/format'
+
+const ClientesView = lazy(() =>
+  import('./components/ClientesView').then((m) => ({ default: m.ClientesView })),
+)
+const ListadoFacturas = lazy(() =>
+  import('./components/ListadoFacturas').then((m) => ({ default: m.ListadoFacturas })),
+)
+const Importador = lazy(() =>
+  import('./components/Importador').then((m) => ({ default: m.Importador })),
+)
+const ExportPanel = lazy(() =>
+  import('./components/ExportPanel').then((m) => ({ default: m.ExportPanel })),
+)
 
 const eur = eurosShort
 
@@ -38,24 +47,32 @@ export function CobrosPage() {
     clienteId: string | null
   }>({ open: false, tipo: 'Factura', clienteId: null })
 
-  const movs = useMovimientos()
+  const movs = useMovimientosPendientes()
   const clientes = useClientes()
   const cargaError = movs.isError || clientes.isError
   const kpi = useMemo(() => {
     if (!movs.data) return null
     const today = new Date().toISOString().slice(0, 10)
-    const pend = movs.data.filter((m) => !m.pagado)
-    const total = pend.reduce((s, m) => s + importePendiente(m), 0)
-    const vencido = pend
-      .filter((m) => estadoMovimiento(m) === 'Vencido')
-      .reduce((s, m) => s + importePendiente(m), 0)
-    const proximo = pend
-      .filter((m) => estadoMovimiento(m) === 'Próximo')
-      .reduce((s, m) => s + importePendiente(m), 0)
-    // "Generada hoy": deuda nueva entrada con fecha_factura = today
-    const generadaHoyArr = pend.filter((m) => m.fecha_factura === today)
-    const generadaHoy = generadaHoyArr.reduce((s, m) => s + importePendiente(m), 0)
-    return { total, vencido, proximo, generadaHoy, generadaHoyN: generadaHoyArr.length, n: pend.length }
+    let total = 0
+    let vencido = 0
+    let proximo = 0
+    let generadaHoy = 0
+    let generadaHoyN = 0
+    let n = 0
+    for (const m of movs.data) {
+      if (m.pagado) continue
+      n++
+      const imp = importePendiente(m)
+      total += imp
+      const est = estadoMovimiento(m)
+      if (est === 'Vencido') vencido += imp
+      else if (est === 'Próximo') proximo += imp
+      if (m.fecha_factura === today) {
+        generadaHoy += imp
+        generadaHoyN++
+      }
+    }
+    return { total, vencido, proximo, generadaHoy, generadaHoyN, n }
   }, [movs.data])
 
   const abrirNuevo = (tipo: TipoMovimiento, clienteId: string | null = null) =>
@@ -145,23 +162,25 @@ export function CobrosPage() {
         ))}
       </nav>
 
-      {tab === 'dashboard' && <Dashboard />}
-      {tab === 'clientes' && (
-        <ClientesView
-          onSelectCliente={setDetalleCliente}
-          onNuevaFactura={(id) => abrirNuevo('Factura', id)}
-          onNuevaPizarra={(id) => abrirNuevo('Pizarra', id)}
-        />
-      )}
-      {tab === 'facturas' && (
-        <ListadoFacturas onCobrar={setCobrarId} onVerCliente={setDetalleCliente} />
-      )}
-      {tab === 'importar' && (
-        <div className="space-y-4">
-          <Importador />
-          <ExportPanel />
-        </div>
-      )}
+      <Suspense fallback={<div className="p-6 text-sm text-[var(--color-ink-3)]">Cargando…</div>}>
+        {tab === 'dashboard' && <Dashboard />}
+        {tab === 'clientes' && (
+          <ClientesView
+            onSelectCliente={setDetalleCliente}
+            onNuevaFactura={(id) => abrirNuevo('Factura', id)}
+            onNuevaPizarra={(id) => abrirNuevo('Pizarra', id)}
+          />
+        )}
+        {tab === 'facturas' && (
+          <ListadoFacturas onCobrar={setCobrarId} onVerCliente={setDetalleCliente} />
+        )}
+        {tab === 'importar' && (
+          <div className="space-y-4">
+            <Importador />
+            <ExportPanel />
+          </div>
+        )}
+      </Suspense>
       </>
       )}
 
