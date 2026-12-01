@@ -13,7 +13,7 @@
 | Producción | https://abocadosos.vercel.app |
 | Código | `/Users/luis/Developer/AbocadosOS`; GitHub `FrutasAbocados/FERLUAPPOSOFICIAL` |
 | Datos | Supabase Ferlu `ucjkyjhvvdofyaizzdbk`, esquema `public` |
-| Publicar | No autorizado en esta consulta. |
+| Publicar | Vercel, equipo `frutasabocados-1900s-projects`, despliegue automático desde `main` |
 | Copias | No revisadas en esta consulta. |
 | Vigilancia | No revisada en esta consulta. |
 
@@ -29,6 +29,7 @@ Aplicación interna de Ferlu; mantener separado el perímetro LumoTech.
 | Documentación de la empresa `/documentacion` | En producción desde 2026-11-26 (PR #2, merge `e641d49`) | Migración `20261125210000_documentacion_empresa.sql` aplicada; 47 fichas = 47 objetos en el bucket privado `documentacion-empresa`, 47 SHA-256 distintos, 0 huérfanos, 19.162.237 bytes iguales a los originales; acceso verificado: Luis 1, admin_op/empleado/gestores 0 |
 | Cierre de reparto: abonos en negativo | Base de datos en producción desde 2026-11-27; pantalla en este commit | Migración `20261127124500_cierre_abono_negativo.sql`: deuda acepta negativo y efectivo −1 sigue rechazado (probado con rollback). El volcado de deuda y los descuadres de Cobros pasan de `importe > 0` a `importe <> 0`. Si el último albarán del cliente sale en negativo, la línea se rellena sola como deuda |
 | Coste fijo HUEVOS L | 1,99 EUR/docena en producción desde 2026-11-24 | `manager_costes_manuales_nombre` (`huevos l docena`, `docena huevos l`) |
+| Icono de pantalla de inicio | Probado en local el 2026-12-01 | Aguacate 3D sobre verde oscuro. PNG de 180, 192 y 512 px para iOS y Android. Chrome valida el manifiesto y WebKit con perfil iPhone 15 carga el icono. Los tres PNG están en la precaché generada. Build, lint y 81 pruebas unitarias aprobados. |
 
 ## Decisiones (con motivo)
 - 2026-11-27 (Luis): un albarán de Holded en negativo (abono por devolución, caso MOOSA BAY A263031 = −30,66 €) entra en el cierre tal cual, como deuda, para que cuadre con Holded y Cobros. Efectivo y tarjeta siguen sin admitir negativos.

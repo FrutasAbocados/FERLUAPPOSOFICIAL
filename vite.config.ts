@@ -10,7 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'apple-touch-avocado-3d.png'],
       workbox: {
         clientsClaim: true,
         skipWaiting: true,
@@ -35,8 +35,9 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         icons: [
-          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/avocado-3d-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/avocado-3d-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/avocado-3d-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),
