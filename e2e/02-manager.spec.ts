@@ -2,6 +2,37 @@ import { test, expect } from '@playwright/test'
 import { loginAdmin } from './auth'
 
 test.describe('02 · Manager', () => {
+  test('el resumen, el listado y la bandeja de facturación responden', async ({ page }) => {
+    await loginAdmin(page)
+
+    const waitForRpc = (name: string) => page.waitForResponse((response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === `/rest/v1/rpc/${name}`,
+    )
+
+    const [resumen] = await Promise.all([
+      waitForRpc('manager_resumen_dashboard'),
+      page.goto('/manager'),
+    ])
+    expect(resumen.ok()).toBe(true)
+    expect(await resumen.json()).toHaveProperty('resumen')
+
+    const [facturas] = await Promise.all([
+      waitForRpc('manager_facturas_lista'),
+      page.getByRole('button', { name: /^Facturas$/ }).click(),
+    ])
+    expect(facturas.ok()).toBe(true)
+    expect(Array.isArray(await facturas.json())).toBe(true)
+
+    const [bandeja] = await Promise.all([
+      waitForRpc('facturacion_bandeja'),
+      page.goto('/facturacion'),
+    ])
+    expect(bandeja.ok()).toBe(true)
+    expect(Array.isArray(await bandeja.json())).toBe(true)
+    await expect(page.getByRole('heading', { name: /^Facturación$/ })).toBeVisible()
+  })
+
   test('carga sin error y permite cambiar de tab', async ({ page }) => {
     await loginAdmin(page)
     await page.goto('/manager')

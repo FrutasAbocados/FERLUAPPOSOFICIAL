@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { startOfMonth, subMonths } from 'date-fns'
 import { supabase } from '@/shared/lib/supabase'
 import type {
   Cliente,
@@ -12,16 +13,19 @@ import type {
 import { calcVencimiento, estadoMovimiento, importePendiente, isoDate, peorEstado } from './utils'
 import { fetchAllCobrosPages } from './pagination'
 
+const STALE_COBROS_2M = 2 * 60_000
+
 const KEYS = {
   clientes: ['cobros', 'clientes'] as const,
   movimientos: ['cobros', 'movimientos'] as const,
+  movimientosPendientes: ['cobros', 'movimientos', 'pendientes'] as const,
+  movimientosRecientes: (desde: string) => ['cobros', 'movimientos', 'recientes', desde] as const,
+  movimiento: (id: string) => ['cobros', 'movimiento', id] as const,
   cliente: (id: string) => ['cobros', 'cliente', id] as const,
   movimientosCliente: (id: string) => ['cobros', 'movimientos', 'cliente', id] as const,
 }
 
 // ─── Clientes ───────────────────────────────────────────────────
-
-const STALE_COBROS_2M = 2 * 60_000
 
 export function useClientes() {
   return useQuery({
@@ -38,6 +42,48 @@ export function useClientes() {
   })
 }
 
+// Solo deuda pendiente (pagado = false): evita descargar años de histórico pagado
+// para pintar los KPIs, el Dashboard de riesgo y la vista de Clientes.
+export function useMovimientosPendientes() {
+  return useQuery({
+    queryKey: KEYS.movimientosPendientes,
+    staleTime: STALE_COBROS_2M,
+    queryFn: (): Promise<Movimiento[]> => fetchAllCobrosPages<Movimiento>((from, to) =>
+      supabase
+        .from('cobros_movimientos')
+        .select('*', { count: 'exact' })
+        .eq('pagado', false)
+        .order('fecha_factura', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to),
+    ),
+  })
+}
+
+// Ventana reciente (6 meses por defecto) para las gráficas de facturado/cobrado del
+// Dashboard sin descargar todo el histórico archivado de años anteriores.
+export function useMovimientosRecientes(meses = 6) {
+  const desde = useMemo(
+    () => isoDate(startOfMonth(subMonths(new Date(), Math.max(1, meses) - 1))),
+    [meses],
+  )
+  return useQuery({
+    queryKey: KEYS.movimientosRecientes(desde),
+    staleTime: STALE_COBROS_2M,
+    queryFn: (): Promise<Movimiento[]> => fetchAllCobrosPages<Movimiento>((from, to) =>
+      supabase
+        .from('cobros_movimientos')
+        .select('*', { count: 'exact' })
+        .or(`fecha_factura.gte.${desde},fecha_cobro.gte.${desde}`)
+        .order('fecha_factura', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to),
+    ),
+  })
+}
+
+// Histórico completo paginado y verificado: solo se consulta bajo demanda
+// (pestaña Facturas y ExportPanel).
 export function useMovimientos() {
   return useQuery({
     queryKey: KEYS.movimientos,
@@ -53,10 +99,40 @@ export function useMovimientos() {
   })
 }
 
+// Obtiene un movimiento concreto aprovechando caché de pendientes/histórico
+// para que CobrarModal nunca fuerce la descarga completa del histórico.
+export function useMovimientoById(id: string | null | undefined) {
+  const qc = useQueryClient()
+  return useQuery({
+    queryKey: KEYS.movimiento(id ?? '-'),
+    enabled: !!id,
+    staleTime: STALE_COBROS_2M,
+    initialData: () => {
+      if (!id) return undefined
+      const pend = qc.getQueryData<Movimiento[]>(KEYS.movimientosPendientes)
+      const hitPend = pend?.find((m) => m.id === id)
+      if (hitPend) return hitPend
+      const all = qc.getQueryData<Movimiento[]>(KEYS.movimientos)
+      return all?.find((m) => m.id === id)
+    },
+    queryFn: async (): Promise<Movimiento | null> => {
+      if (!id) return null
+      const { data, error } = await supabase
+        .from('cobros_movimientos')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle()
+      if (error) throw error
+      return (data as Movimiento | null) ?? null
+    },
+  })
+}
+
 export function useMovimientosCliente(clienteId: string | null | undefined) {
   return useQuery({
     queryKey: KEYS.movimientosCliente(clienteId ?? '-'),
     enabled: !!clienteId,
+    staleTime: STALE_COBROS_2M,
     queryFn: (): Promise<Movimiento[]> => fetchAllCobrosPages<Movimiento>((from, to) =>
       supabase
         .from('cobros_movimientos')
@@ -73,7 +149,7 @@ export function useMovimientosCliente(clienteId: string | null | undefined) {
 
 export function useClientesResumen() {
   const clientes = useClientes()
-  const movs = useMovimientos()
+  const movs = useMovimientosPendientes()
 
   const resumen = useMemo<ClienteResumen[]>(() => {
     if (!clientes.data || !movs.data) return []

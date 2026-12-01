@@ -80,6 +80,15 @@ export type JornadaResumen = {
 export type EmpleadoOpt = {
   id: string
   nombre: string
+  mostrar_cierre_dia?: boolean
+}
+
+export type JornadaLineaResumen = Pick<JornadaLinea, 'importe' | 'forma_pago'>
+export type JornadaGastoResumen = Pick<JornadaGasto, 'importe' | 'metodo_pago'>
+
+export type JornadaConDetalle = Jornada & {
+  lineas: JornadaLineaResumen[]
+  gastos: JornadaGastoResumen[]
 }
 
 export type ContactoOpt = {
