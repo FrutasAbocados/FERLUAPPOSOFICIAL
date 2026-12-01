@@ -47,3 +47,27 @@ test('rechaza recuentos ausentes o cambiantes y páginas repetidas', async () =>
   })), /han cambiado/)
   await assert.rejects(fetchAllCobrosPages(async () => ({ data: rows.slice(0, 500), count: rows.length, error: null })), /repetidos/)
 })
+
+test('descarga páginas 2..N en paralelo acotado preservando el orden exacto', async () => {
+  let inFlight = 0
+  let maxInFlight = 0
+  const result = await fetchAllCobrosPages(async (from, to) => {
+    inFlight++
+    maxInFlight = Math.max(maxInFlight, inFlight)
+    // Latencia inversa para forzar que páginas posteriores terminen antes que anteriores
+    const delay = from === 0 ? 5 : Math.max(1, 25 - Math.floor(from / 500) * 4)
+    await new Promise((r) => setTimeout(r, delay))
+    inFlight--
+    return { data: rows.slice(from, to + 1), count: rows.length, error: null }
+  })
+  assert.deepEqual(result, rows)
+  assert.ok(maxInFlight > 1 && maxInFlight <= 4, `esperado paralelismo 2..4, obtenido ${maxInFlight}`)
+})
+
+test('completa en secuencial sin perder filas si el servidor reduce el tamaño a mitad', async () => {
+  const result = await fetchAllCobrosPages(async (from, to) => {
+    const cap = from >= 1000 ? 120 : (to - from + 1)
+    return { data: rows.slice(from, from + cap), count: rows.length, error: null }
+  })
+  assert.deepEqual(result, rows)
+})

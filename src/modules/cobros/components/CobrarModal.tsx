@@ -4,7 +4,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Modal } from './Modal'
-import { useCobrar, useMovimientos } from '../lib/queries'
+import { useCobrar, useMovimientoById } from '../lib/queries'
 import { eur, importePendiente, isoDate } from '../lib/utils'
 import { METODOS_COBRO } from '../lib/constants'
 import type { MetodoCobro, Movimiento } from '../lib/types'
@@ -15,8 +15,8 @@ type Props = {
 }
 
 export function CobrarModal({ movimientoId, onClose }: Props) {
-  const movs = useMovimientos()
-  const m = movs.data?.find((x) => x.id === movimientoId) ?? null
+  const mov = useMovimientoById(movimientoId)
+  const m = mov.data ?? null
 
   if (!movimientoId || !m) {
     return <Modal open={false} onClose={onClose} title="" children={null} />
