@@ -247,7 +247,8 @@ function HomeAdmin() {
             )}
 
             {/* 1 — Estado ejecutivo empresa */}
-            <PanelEmpresa isAdmin={isAdmin} canSeeCobros={canSeeCobros} />
+            {/* gestor_cobros también ve el panel completo, como antes de la optimización. */}
+            <PanelEmpresa />
 
             {isAdmin && (
               <Suspense fallback={null}>

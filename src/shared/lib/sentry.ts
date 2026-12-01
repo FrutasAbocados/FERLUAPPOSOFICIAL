@@ -117,6 +117,24 @@ export function initSentry(): void {
     ? (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number })
     : null
 
+  // Mientras el SDK no ha cargado, los errores globales del arranque se encolan
+  // (antes Sentry los capturaba desde el primer instante). Al cargar, el SDK
+  // instala sus propios handlers y quitamos estos para no duplicar.
+  if (typeof window !== 'undefined') {
+    const encolar = (error: unknown) => {
+      if (sentryMod) {
+        window.removeEventListener('error', onError)
+        window.removeEventListener('unhandledrejection', onRejection)
+        return
+      }
+      if (pendingErrors.length < 20) pendingErrors.push({ error, context: { origen: 'arranque' } })
+    }
+    const onError = (e: ErrorEvent) => encolar(e.error ?? e.message)
+    const onRejection = (e: PromiseRejectionEvent) => encolar(e.reason)
+    window.addEventListener('error', onError)
+    window.addEventListener('unhandledrejection', onRejection)
+  }
+
   if (idleWindow?.requestIdleCallback) {
     idleWindow.requestIdleCallback(() => { void loadAndInitSentry() }, { timeout: 2500 })
   } else {
