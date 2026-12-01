@@ -1,11 +1,12 @@
 const RELOAD_FLAG = 'abocadosos:chunk-reload-at'
 const RELOAD_WINDOW_MS = 30_000
+let reloadStarted = false
 
 const CHUNK_ERROR_PATTERNS = [
   'dynamically imported module',
-  'failed to fetch dynamically imported module',
   'importing a module script failed',
   'is not a valid javascript mime type',
+  'unable to preload css',
 ]
 
 function getMessage(error: unknown): string {
@@ -22,36 +23,10 @@ export function isChunkLoadError(error: unknown): boolean {
   return CHUNK_ERROR_PATTERNS.some((pattern) => message.includes(pattern))
 }
 
-// Purga el service worker + caches ANTES de recargar. Sin esto, un reload simple
-// vuelve a pedir el index.html viejo cacheado (que referencia chunks ya inexistentes)
-// y el error se repite. Verificado: revocar SW + limpiar caches es lo único que
-// hace que la ruta lazy vuelva a cargar el chunk correcto tras un deploy.
-export async function purgeServiceWorkerAndReload(): Promise<void> {
-  try {
-    // Vacía también la caché HTTP del navegador (cabecera Clear-Site-Data en
-    // vercel.json): ni el SW ni caches.delete alcanzan un asset guardado mal
-    // con cache larga, como pasó el 2026-09-23.
-    await fetch('/__clear-cache', { cache: 'no-store' })
-  } catch {
-    // Sin red o navegador sin soporte: seguimos con la purga del SW.
-  }
-  try {
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations()
-      await Promise.all(regs.map((r) => r.unregister()))
-    }
-    if (typeof caches !== 'undefined') {
-      const keys = await caches.keys()
-      await Promise.all(keys.map((k) => caches.delete(k)))
-    }
-  } catch {
-    // Si la purga falla, recargamos igualmente: mejor un reload que la PWA rota.
-  }
-  window.location.reload()
-}
-
 export function recoverFromChunkLoadError(error: unknown): boolean {
   if (!isChunkLoadError(error) || typeof window === 'undefined') return false
+  if (reloadStarted) return true
+  if (!navigator.onLine) return false
 
   try {
     const lastReload = Number(window.sessionStorage.getItem(RELOAD_FLAG) ?? 0)
@@ -60,10 +35,12 @@ export function recoverFromChunkLoadError(error: unknown): boolean {
     }
     window.sessionStorage.setItem(RELOAD_FLAG, String(Date.now()))
   } catch {
-    // Si sessionStorage falla, recargamos igualmente: es mejor que dejar la PWA rota.
+    // Sin un marcador persistente, el botón de recarga evita un bucle automático.
+    return false
   }
 
-  void purgeServiceWorkerAndReload()
+  reloadStarted = true
+  window.location.reload()
   return true
 }
 
