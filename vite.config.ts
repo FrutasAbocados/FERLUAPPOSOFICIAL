@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'node:path'
 
+const offlineShell = 'index.html?offline=1'
+
 export default defineConfig({
   plugins: [
     react(),
@@ -15,6 +17,15 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: true,
         cleanupOutdatedCaches: true,
+        // El HTML precacheado se reserva para cuando falla la red. Así una
+        // pestaña que recarga tras un despliegue obtiene los nombres vigentes.
+        navigateFallback: null,
+        modifyURLPrefix: { 'index.html': offlineShell },
+        runtimeCaching: [{
+          urlPattern: ({ request, sameOrigin }) => sameOrigin && request.mode === 'navigate',
+          handler: 'NetworkOnly',
+          options: { precacheFallback: { fallbackURL: `/${offlineShell}` } },
+        }],
         globIgnores: [
           '**/vendor-excel-*.js',
           '**/vendor-exceljs-*.js',
