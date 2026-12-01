@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build-and-test:
     name: Build + Lint + E2E smoke
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     env:
@@ -56,7 +56,7 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
 
-      - name: E2E smoke (chromium, 6 tests)
+      - name: E2E smoke (Chromium)
         run: npm run test:e2e
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-smoke
