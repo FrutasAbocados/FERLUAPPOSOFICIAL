@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Input } from '@/shared/components/ui/input'
+import { useDebouncedValue } from '@/shared/lib/useDebouncedValue'
 import { useCatalogoProductos } from '../lib/queries'
 import type { CatalogoProducto } from '../lib/types'
 
@@ -13,7 +14,8 @@ interface Props {
 export function ProductoAutocomplete({ value, onChange, onPick, placeholder }: Props) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
-  const { data } = useCatalogoProductos(value)
+  const debouncedValue = useDebouncedValue(value.trim(), 250)
+  const { data } = useCatalogoProductos(debouncedValue, open)
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {

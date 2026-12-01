@@ -101,10 +101,14 @@ export interface ClienteProgramaPendiente {
 
 const num = (v: unknown): number => v == null ? 0 : Number(v)
 const numN = (v: unknown): number | null => v == null ? null : Number(v)
+const STALE_5M = 5 * 60_000
+const STALE_2M = 2 * 60_000
 
-export function useKpisHoy() {
+export function useKpisHoy(opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['dashboard', 'kpisHoy'] as const,
+    enabled: opts.enabled ?? true,
+    staleTime: 60_000,
     refetchInterval: 60_000,
     queryFn: async (): Promise<KpisHoy> => {
       const { data, error } = await supabase.rpc('dashboard_kpis_hoy')
@@ -123,10 +127,12 @@ export function useKpisHoy() {
   })
 }
 
-export function useKpisSerie(dias = 7) {
+export function useKpisSerie(dias = 7, opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['dashboard', 'kpisSerie', dias] as const,
-    refetchInterval: 5 * 60_000,
+    enabled: opts.enabled ?? true,
+    staleTime: STALE_5M,
+    refetchInterval: STALE_5M,
     queryFn: async (): Promise<KpiPunto[]> => {
       const { data, error } = await supabase.rpc('dashboard_kpis_serie', { dias })
       if (error) throw error
@@ -162,6 +168,7 @@ export function useProductosAnomalos(dias = 30, opts: { enabled?: boolean } = {}
   return useQuery({
     queryKey: ['dashboard', 'productosAnomalos', dias] as const,
     enabled: opts.enabled ?? true,
+    staleTime: STALE_5M,
     queryFn: async (): Promise<ProductoAnomalo[]> => {
       const { data, error } = await supabase.rpc('dashboard_productos_anomalos', { p_dias: dias })
       if (error) throw error
@@ -182,6 +189,7 @@ export function useClientesRiesgoFuga(opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['dashboard', 'clientesRiesgoFuga'] as const,
     enabled: opts.enabled ?? true,
+    staleTime: STALE_5M,
     queryFn: async (): Promise<ClienteRiesgoFuga[]> => {
       const { data, error } = await supabase.rpc('dashboard_clientes_riesgo_fuga')
       if (error) throw error
@@ -224,6 +232,7 @@ export function useTopDeudoresCobros(opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['dashboard', 'topDeudores'] as const,
     enabled: opts.enabled ?? true,
+    staleTime: STALE_2M,
     queryFn: async (): Promise<DeudorCobros[]> => {
       const { data, error } = await supabase.rpc('dashboard_top_deudores')
       if (error) throw error
@@ -242,6 +251,7 @@ export function usePedidosEsperados(opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['dashboard', 'pedidosEsperados'] as const,
     enabled: opts.enabled ?? true,
+    staleTime: STALE_5M,
     queryFn: async (): Promise<PedidoEsperado[]> => {
       const { data, error } = await supabase.rpc('manager_pedidos_proximos')
       if (error) throw error
@@ -268,16 +278,16 @@ export function useClientesProgramaPendientes(opts: { enabled?: boolean } = {}) 
         .from('clientes_programa')
         .select('contact_name_canon, programa_manual, estado, prioridad, proxima_accion, proxima_accion_fecha, ultimo_contacto_at')
         .neq('estado', 'cerrado')
+        .neq('estado', 'pausado')
         .order('proxima_accion_fecha', { ascending: true, nullsFirst: false })
         .order('prioridad', { ascending: false })
       if (error) throw error
       return ((data ?? []) as ClienteProgramaPendiente[]).filter((row) => {
-        if (row.estado === 'pausado') return false
         if (row.proxima_accion_fecha && row.proxima_accion_fecha <= today) return true
         return row.programa_manual === 'atencion'
       })
     },
-    staleTime: 60_000,
+    staleTime: STALE_2M,
   })
 }
 
@@ -285,6 +295,7 @@ export function useCostesSubiendo(dias = 14, pctMin = 15, opts: { enabled?: bool
   return useQuery({
     queryKey: ['dashboard', 'costesSubiendo', dias, pctMin] as const,
     enabled: opts.enabled ?? true,
+    staleTime: STALE_5M,
     queryFn: async (): Promise<CosteSubiendo[]> => {
       const { data, error } = await supabase.rpc('dashboard_costes_subiendo', { p_dias: dias, p_pct_min: pctMin })
       if (error) throw error
@@ -373,6 +384,7 @@ export function usePvpSugerido(margenObjetivoPct = 25, opts: { enabled?: boolean
   return useQuery({
     queryKey: ['dashboard', 'pvpSugerido', margenObjetivoPct] as const,
     enabled: opts.enabled ?? true,
+    staleTime: STALE_5M,
     queryFn: async (): Promise<PvpSugerido[]> => {
       const { data, error } = await supabase.rpc('dashboard_pvp_sugerido', {
         p_dias: 14, p_pct_min: 15, p_margen_objetivo_pct: margenObjetivoPct,

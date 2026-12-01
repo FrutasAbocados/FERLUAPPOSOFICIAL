@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/shared/lib/supabase'
 import type {
@@ -20,9 +21,12 @@ const KEYS = {
 
 // ─── Clientes ───────────────────────────────────────────────────
 
+const STALE_COBROS_2M = 2 * 60_000
+
 export function useClientes() {
   return useQuery({
     queryKey: KEYS.clientes,
+    staleTime: STALE_COBROS_2M,
     queryFn: (): Promise<Cliente[]> => fetchAllCobrosPages<Cliente>((from, to) =>
       supabase
         .from('cobros_clientes')
@@ -37,6 +41,7 @@ export function useClientes() {
 export function useMovimientos() {
   return useQuery({
     queryKey: KEYS.movimientos,
+    staleTime: STALE_COBROS_2M,
     queryFn: (): Promise<Movimiento[]> => fetchAllCobrosPages<Movimiento>((from, to) =>
       supabase
         .from('cobros_movimientos')
@@ -70,39 +75,49 @@ export function useClientesResumen() {
   const clientes = useClientes()
   const movs = useMovimientos()
 
-  const resumen: ClienteResumen[] = (() => {
+  const resumen = useMemo<ClienteResumen[]>(() => {
     if (!clientes.data || !movs.data) return []
     const byCliente = new Map<string, Movimiento[]>()
     for (const m of movs.data) {
-      const arr = byCliente.get(m.cliente_id) ?? []
+      let arr = byCliente.get(m.cliente_id)
+      if (!arr) {
+        arr = []
+        byCliente.set(m.cliente_id, arr)
+      }
       arr.push(m)
-      byCliente.set(m.cliente_id, arr)
     }
     return clientes.data.map((c) => {
       const ms = byCliente.get(c.id) ?? []
-      const pend = ms.filter((m) => !m.pagado)
-      const total_pendiente = pend.reduce((s, m) => s + importePendiente(m), 0)
-      const total_vencido = pend
-        .filter((m) => estadoMovimiento(m) === 'Vencido')
-        .reduce((s, m) => s + importePendiente(m), 0)
-      const total_proximo = pend
-        .filter((m) => estadoMovimiento(m) === 'Próximo')
-        .reduce((s, m) => s + importePendiente(m), 0)
-      const total_pizarra = pend
-        .filter((m) => m.tipo === 'Pizarra')
-        .reduce((s, m) => s + importePendiente(m), 0)
-      const estado = peorEstado(pend.map((m) => estadoMovimiento(m)))
+      let total_pendiente = 0
+      let total_vencido = 0
+      let total_proximo = 0
+      let total_pizarra = 0
+      let num_pendientes = 0
+      const estados: ReturnType<typeof estadoMovimiento>[] = []
+
+      for (const m of ms) {
+        if (m.pagado) continue
+        num_pendientes++
+        const imp = importePendiente(m)
+        const est = estadoMovimiento(m)
+        estados.push(est)
+        total_pendiente += imp
+        if (est === 'Vencido') total_vencido += imp
+        else if (est === 'Próximo') total_proximo += imp
+        if (m.tipo === 'Pizarra') total_pizarra += imp
+      }
+
       return {
         ...c,
         total_pendiente,
         total_vencido,
         total_proximo,
         total_pizarra,
-        estado,
-        num_pendientes: pend.length,
+        estado: peorEstado(estados),
+        num_pendientes,
       }
     })
-  })()
+  }, [clientes.data, movs.data])
 
   return { ...clientes, movs, resumen }
 }

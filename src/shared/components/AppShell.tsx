@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { prefetchManagerResumen } from '@/modules/manager/lib/queries'
 import { ColaComprasBarra } from '@/modules/pedidos-wa/components/ColaComprasBarra'
 import { AvisoLegalGate } from '@/modules/trabajadores/components/AvisoLegalGate'
 import {
@@ -180,7 +179,9 @@ export function AppShell() {
   const qc = useQueryClient()
   const preload = useCallback((to: string) => {
     PRELOADERS[to]?.()
-    if (to === '/manager' && role && canAccess('manager', role)) prefetchManagerResumen(qc)
+    if (to === '/manager' && role && canAccess('manager', role)) {
+      void import('@/modules/manager/lib/queries').then((m) => m.prefetchManagerResumen(qc))
+    }
   }, [qc, role])
   const visible = MODULES.filter((m) => role && canAccess(m.key, role))
   const equipo  = EQUIPO.filter((m) => role && canAccess(m.key, role) && (!isAdmin || m.key !== 'condiciones'))

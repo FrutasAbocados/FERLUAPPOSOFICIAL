@@ -1,6 +1,6 @@
+import { useMemo } from 'react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { Area, AreaChart, ResponsiveContainer } from 'recharts'
 import { numFormat, numCompact } from '@/shared/lib/format'
 import { useKpisHoy, useKpisSerie, useTopDeudoresCobros, useClientesRiesgoFuga } from '../lib/queries'
 
@@ -9,11 +9,75 @@ const CORAL = 'oklch(70% 0.18 25)'
 const SKY   = 'oklch(76% 0.12 235)'
 const AMBER = 'oklch(78% 0.16 70)'
 
-export function PanelEmpresa() {
-  const { data: kpi, isLoading } = useKpisHoy()
-  const { data: serie }          = useKpisSerie(7)
-  const { data: deudores = [] }  = useTopDeudoresCobros()
-  const { data: riesgo = [] }    = useClientesRiesgoFuga()
+function SparklineArea({ values, color }: { values: number[]; color: string }) {
+  const paths = useMemo(() => {
+    const n = values.length
+    if (n === 0) return null
+    const w = 200
+    const h = 40
+    const padTop = 3
+    const padBottom = 2
+    const min = Math.min(...values, 0)
+    const max = Math.max(...values)
+    const span = max - min || 1
+
+    const pts = values.map((v, i) => ({
+      x: n === 1 ? w : (i / (n - 1)) * w,
+      y: padTop + (1 - (v - min) / span) * (h - padTop - padBottom),
+    }))
+
+    if (pts.length === 1) {
+      const y = pts[0].y.toFixed(1)
+      return {
+        line: `M 0 ${y} L ${w} ${y}`,
+        area: `M 0 ${y} L ${w} ${y} L ${w} ${h} L 0 ${h} Z`,
+      }
+    }
+
+    // Curva suave tipo monotone cubic spline (sin cargar 300+ KB de Recharts en /).
+    let line = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i]
+      const p1 = pts[i + 1]
+      const cx = ((p0.x + p1.x) / 2).toFixed(1)
+      line += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`
+    }
+    const area = `${line} L ${w} ${h} L 0 ${h} Z`
+    return { line, area }
+  }, [values])
+
+  if (!paths) return null
+
+  return (
+    <svg
+      viewBox="0 0 200 40"
+      preserveAspectRatio="none"
+      className="h-10 w-full overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="empresa-spark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity={0.22} />
+          <stop offset="100%" stopColor={color} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <path d={paths.area} fill="url(#empresa-spark)" />
+      <path d={paths.line} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+export function PanelEmpresa({
+  isAdmin = true,
+  canSeeCobros = true,
+}: {
+  isAdmin?: boolean
+  canSeeCobros?: boolean
+} = {}) {
+  const { data: kpi, isLoading } = useKpisHoy({ enabled: isAdmin })
+  const { data: serie }          = useKpisSerie(7, { enabled: isAdmin })
+  const { data: deudores = [] }  = useTopDeudoresCobros({ enabled: canSeeCobros })
+  const { data: riesgo = [] }    = useClientesRiesgoFuga({ enabled: isAdmin })
 
   // Margen 7d acumulado (excluye hoy si compras_hoy=0 — las compras llegan a Holded con retraso)
   // El margen diario es inútil: ventas y compras del mismo día no se corresponden en una mayorista.
@@ -44,8 +108,8 @@ export function PanelEmpresa() {
   const riesgoColor = numCrit > 0 ? CORAL : numRiesgo > 0 ? AMBER : MINT
 
   // Sparkline
-  const chart    = (serie ?? []).map((p, i) => ({ i, v: Number(p.ventas ?? 0) }))
-  const hasChart = chart.some(d => d.v > 0)
+  const chartValues = useMemo(() => (serie ?? []).map((p) => Number(p.ventas ?? 0)), [serie])
+  const hasChart = chartValues.some(v => v > 0)
 
   // Trend ventas vs media 7d
   const media7d = serie?.length ? serie.reduce((s, p) => s + Number(p.ventas ?? 0), 0) / serie.length : null
@@ -122,24 +186,7 @@ export function PanelEmpresa() {
 
         {/* Sparkline */}
         <div className="mt-auto h-10 w-full">
-          {hasChart && (
-            <ResponsiveContainer width="100%" height={40}>
-              <AreaChart data={chart} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="empresa-spark" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%"   stopColor={MINT} stopOpacity={0.22} />
-                    <stop offset="100%" stopColor={MINT} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <Area
-                  type="monotone" dataKey="v"
-                  stroke={MINT} strokeWidth={1.5}
-                  fill="url(#empresa-spark)"
-                  isAnimationActive={false} dot={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          )}
+          {hasChart && <SparklineArea values={chartValues} color={MINT} />}
         </div>
       </div>
 

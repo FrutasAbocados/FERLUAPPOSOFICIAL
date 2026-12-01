@@ -9,6 +9,33 @@ const KEYS = {
 
 const INICIO_OPERATIVO_CONCEPTO = 'Ajuste de apertura · Inicio 14/07/2026'
 
+let inicioOperativoPromise: Promise<string | null> | null = null
+
+/**
+ * Resuelve una sola vez por sesión la marca de corte de inicio operativo,
+ * eliminando el waterfall secuencial al cambiar de mes o abrir sobres.
+ */
+function getInicioOperativoCreatedAt(): Promise<string | null> {
+  if (!inicioOperativoPromise) {
+    inicioOperativoPromise = (async () => {
+      const { data, error } = await supabase
+        .from('tesoreria_movimientos')
+        .select('created_at')
+        .eq('concepto', INICIO_OPERATIVO_CONCEPTO)
+        .eq('ajuste', true)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (error) throw error
+      return data?.created_at ?? null
+    })().catch((err) => {
+      inicioOperativoPromise = null
+      throw err
+    })
+  }
+  return inicioOperativoPromise
+}
+
 // ── Queries ──────────────────────────────────────────────────────────────────
 
 export function useTesoreriaKpis(desde: string, hasta: string) {
@@ -35,15 +62,7 @@ export function useTesoreriaLista(desde: string, hasta: string) {
   return useQuery({
     queryKey: KEYS.lista(desde, hasta),
     queryFn: async (): Promise<Movimiento[]> => {
-      const { data: inicio, error: inicioError } = await supabase
-        .from('tesoreria_movimientos')
-        .select('created_at')
-        .eq('concepto', INICIO_OPERATIVO_CONCEPTO)
-        .eq('ajuste', true)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      if (inicioError) throw inicioError
+      const inicioCreatedAt = await getInicioOperativoCreatedAt()
 
       let movimientosQuery = supabase
         .from('tesoreria_movimientos')
@@ -51,8 +70,8 @@ export function useTesoreriaLista(desde: string, hasta: string) {
         .gte('fecha', desde)
         .lte('fecha', hasta)
 
-      if (inicio?.created_at) {
-        movimientosQuery = movimientosQuery.gt('created_at', inicio.created_at)
+      if (inicioCreatedAt) {
+        movimientosQuery = movimientosQuery.gt('created_at', inicioCreatedAt)
       }
 
       const { data, error } = await movimientosQuery
@@ -165,15 +184,7 @@ export function useSobreMovimientos(sobreId: string) {
   return useQuery({
     queryKey: ['tesoreria', 'sobre-movimientos', sobreId] as const,
     queryFn: async (): Promise<Movimiento[]> => {
-      const { data: inicio, error: inicioError } = await supabase
-        .from('tesoreria_movimientos')
-        .select('created_at')
-        .eq('concepto', INICIO_OPERATIVO_CONCEPTO)
-        .eq('ajuste', true)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      if (inicioError) throw inicioError
+      const inicioCreatedAt = await getInicioOperativoCreatedAt()
 
       const movimientos: Movimiento[] = []
       const pageSize = 500
@@ -181,7 +192,7 @@ export function useSobreMovimientos(sobreId: string) {
         let query = supabase.from('tesoreria_movimientos')
           .select('*', { count: 'exact' })
           .eq('sobre_id', sobreId)
-        if (inicio?.created_at) query = query.gt('created_at', inicio.created_at)
+        if (inicioCreatedAt) query = query.gt('created_at', inicioCreatedAt)
         const { data, error, count } = await query
           .order('fecha', { ascending: false })
           .order('created_at', { ascending: false })
