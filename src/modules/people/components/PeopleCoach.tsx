@@ -814,7 +814,7 @@ export function PeopleSharedSummariesCard() {
       void loadControl(false)
       void loadRows()
       void loadFeedbackMetrics()
-    }, 15_000)
+    }, 60_000)
     return () => {
       window.clearTimeout(initialTimer)
       window.clearInterval(refreshTimer)

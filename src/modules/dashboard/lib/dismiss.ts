@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/shared/lib/supabase'
 
@@ -32,16 +33,22 @@ export function useAlertasDescartadas() {
     staleTime: 60_000,
   })
 
-  const set = new Set((q.data ?? []).map((d) => `${d.alert_type}:${d.entity_id}`))
-  const isDescartada = (alert_type: AlertType, entity_id: string) =>
-    set.has(`${alert_type}:${entity_id}`)
+  const list = useMemo(() => q.data ?? [], [q.data])
+  const set = useMemo(
+    () => new Set(list.map((d) => `${d.alert_type}:${d.entity_id}`)),
+    [list],
+  )
+  const isDescartada = useCallback(
+    (alert_type: AlertType, entity_id: string) => set.has(`${alert_type}:${entity_id}`),
+    [set],
+  )
 
-  return {
+  return useMemo(() => ({
     ...q,
     isDescartada,
     set,
-    list: q.data ?? [],
-  }
+    list,
+  }), [q, isDescartada, set, list])
 }
 
 export function useDescartarAlerta() {

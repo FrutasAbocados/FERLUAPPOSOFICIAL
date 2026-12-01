@@ -20,7 +20,14 @@ export default defineConfig({
           '**/vendor-exceljs-*.js',
           '**/vendor-recharts-*.js',
           '**/vendor-leaflet-*.js',
+          '**/vendor-leaflet-*.css',
           '**/vendor-pdf-*.js',
+          '**/vendor-pdf-lib-*.js',
+          '**/vendor-sentry-*.js',
+          '**/html2canvas*.js',
+          '**/jspdf*.js',
+          '**/index.es-*.js',
+          '**/purify.es-*.js',
         ],
         // Bundle pasó de 2MB tras añadir Recharts + Gastos + Clientes (2026-05-06).
         // 5 MiB cubre con margen y evita romper el build de Vercel.
@@ -51,7 +58,7 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // Sufijo -r2: el 23-09 un deploy sirvio index.html con cache immutable en
         // /assets/* inexistentes y algunos navegadores guardaron HTML bajo nombres
@@ -59,16 +66,46 @@ export default defineConfig({
         entryFileNames: 'assets/[name]-[hash]-r2.js',
         chunkFileNames: 'assets/[name]-[hash]-r2.js',
         assetFileNames: 'assets/[name]-[hash]-r2[extname]',
-        manualChunks(id) {
-          // clsx se usa también en el shell: si queda dentro de Recharts,
-          // el entry precarga los 400 KB de gráficas para poder usar ese helper.
-          if (id.includes('node_modules/clsx')) return 'clsx'
-          if (id.includes('node_modules/recharts')) return 'vendor-recharts'
-          if (id.includes('node_modules/leaflet') || id.includes('node_modules/react-leaflet') || id.includes('node_modules/@react-leaflet')) return 'vendor-leaflet'
-          if (id.includes('node_modules/exceljs')) return 'vendor-exceljs'
-          // Stack PDF (jspdf + html2canvas/-pro + canvg): solo se usa al exportar,
-          // fuera del precache PWA para no inflar la descarga inicial del móvil.
-          if (id.includes('node_modules/jspdf') || id.includes('html2canvas') || id.includes('node_modules/canvg')) return 'vendor-pdf'
+        codeSplitting: {
+          groups: [
+            // clsx se usa también en el shell: aislarlo impide que el entry
+            // arrastre librerías pesadas para reutilizar este helper.
+            {
+              name: 'clsx',
+              test: /node_modules\/clsx\//,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'vendor-recharts',
+              test: /node_modules\/(recharts|victory-vendor|d3-[^/]+)\//,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'vendor-leaflet',
+              test: /node_modules\/(leaflet|react-leaflet|@react-leaflet)\//,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'vendor-exceljs',
+              test: /node_modules\/exceljs\//,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'vendor-pdf-lib',
+              test: /node_modules\/(pdf-lib|@pdf-lib|pako)\//,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'vendor-pdf-canvg',
+              test: /node_modules\/canvg\//,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'vendor-sentry',
+              test: /node_modules\/(@sentry|@sentry-internal)\//,
+              includeDependenciesRecursively: false,
+            },
+          ],
         },
       },
     },

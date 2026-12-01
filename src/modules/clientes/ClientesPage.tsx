@@ -1,16 +1,23 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageTopbar } from '@/shared/components/PageTopbar'
 import { useQueryClient } from '@tanstack/react-query'
 import { Activity, Database, HeartHandshake } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
-import { BBDDView } from './components/BBDDView'
-import { ProgramaFidelizacionView } from './components/ProgramaFidelizacionView'
-import { SeguimientoView } from './components/SeguimientoView'
 import {
   seguimientoV2QueryKey,
   fetchClientesSeguimientoV2,
 } from './lib/hooks'
+
+const BBDDView = lazy(() =>
+  import('./components/BBDDView').then((m) => ({ default: m.BBDDView }))
+)
+const ProgramaFidelizacionView = lazy(() =>
+  import('./components/ProgramaFidelizacionView').then((m) => ({ default: m.ProgramaFidelizacionView }))
+)
+const SeguimientoView = lazy(() =>
+  import('./components/SeguimientoView').then((m) => ({ default: m.SeguimientoView }))
+)
 
 type SubTab = 'bbdd' | 'seguimiento' | 'programa'
 
@@ -96,9 +103,11 @@ export function ClientesPage() {
       </nav>
 
       <section>
-        {tab === 'bbdd'        && <BBDDView selected={selected} onSelectChange={setSelected} />}
-        {tab === 'seguimiento' && <SeguimientoView onSelect={goToBBDD} />}
-        {tab === 'programa'    && <ProgramaFidelizacionView />}
+        <Suspense fallback={<div className="ao-card h-48 animate-pulse" />}>
+          {tab === 'bbdd'        && <BBDDView selected={selected} onSelectChange={setSelected} />}
+          {tab === 'seguimiento' && <SeguimientoView onSelect={goToBBDD} />}
+          {tab === 'programa'    && <ProgramaFidelizacionView />}
+        </Suspense>
       </section>
       </div>
     </div>

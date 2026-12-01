@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, Search } from 'lucide-react'
 import { Input } from '@/shared/components/ui/input'
+import { useDebouncedValue } from '@/shared/lib/useDebouncedValue'
 import { useBuscarContactos } from '../lib/repartos-queries'
 import type { ContactoOpt } from '../lib/repartos-types'
 
@@ -8,7 +9,8 @@ export function ClienteBuscador({ onSelect }: { onSelect: (contacto: ContactoOpt
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const resultados = useBuscarContactos(query)
+  const debouncedQuery = useDebouncedValue(query, 250)
+  const resultados = useBuscarContactos(open ? debouncedQuery : '')
 
   useEffect(() => {
     const handler = (event: MouseEvent) => {

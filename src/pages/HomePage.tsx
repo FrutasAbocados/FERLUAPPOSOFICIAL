@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import {
@@ -17,16 +17,34 @@ import { confirm } from '@/shared/lib/confirm'
 import { errorMessage } from '@/shared/lib/errors'
 import { canAccess, type ModuleKey } from '@/shared/types'
 import { PageTopbar } from '@/shared/components/PageTopbar'
-import { BriefingDiarioCard } from '@/modules/dashboard/components/BriefingDiarioCard'
 import { PanelEmpresa } from '@/modules/dashboard/components/PanelEmpresa'
-import { NotificacionesPanel } from '@/modules/dashboard/components/NotificacionesPanel'
 import { PvpSugeridoCard } from '@/modules/dashboard/components/PvpSugeridoCard'
-import { FichajeCard } from '@/modules/trabajadores/components/FichajeCard'
-import { RuletaPremiosSelfCard } from '@/modules/trabajadores/components/RuletaPremiosSelfCard'
-import { RuletaSelfCard } from '@/modules/trabajadores/components/RuletaSelfCard'
-import { PeopleCoachCard, PeopleSharedSummariesCard } from '@/modules/people/components/PeopleCoach'
-import { PeopleSharedProfileCard } from '@/modules/people/components/PeopleSharedProfileCard'
 import { INCENTIVOS_TRABAJADORES_VISIBLES } from '@/modules/trabajadores/lib/features'
+
+const BriefingDiarioCard = lazy(() =>
+  import('@/modules/dashboard/components/BriefingDiarioCard').then(m => ({ default: m.BriefingDiarioCard }))
+)
+const NotificacionesPanel = lazy(() =>
+  import('@/modules/dashboard/components/NotificacionesPanel').then(m => ({ default: m.NotificacionesPanel }))
+)
+const FichajeCard = lazy(() =>
+  import('@/modules/trabajadores/components/FichajeCard').then(m => ({ default: m.FichajeCard }))
+)
+const RuletaPremiosSelfCard = lazy(() =>
+  import('@/modules/trabajadores/components/RuletaPremiosSelfCard').then(m => ({ default: m.RuletaPremiosSelfCard }))
+)
+const RuletaSelfCard = lazy(() =>
+  import('@/modules/trabajadores/components/RuletaSelfCard').then(m => ({ default: m.RuletaSelfCard }))
+)
+const PeopleCoachCard = lazy(() =>
+  import('@/modules/people/components/PeopleCoach').then(m => ({ default: m.PeopleCoachCard }))
+)
+const PeopleSharedSummariesCard = lazy(() =>
+  import('@/modules/people/components/PeopleCoach').then(m => ({ default: m.PeopleSharedSummariesCard }))
+)
+const PeopleSharedProfileCard = lazy(() =>
+  import('@/modules/people/components/PeopleSharedProfileCard').then(m => ({ default: m.PeopleSharedProfileCard }))
+)
 import {
   useClientesProgramaPendientes, useClientesRiesgoFuga, usePedidosEsperados,
   useProductosAnomalos, usePvpSugerido, useTopDeudoresCobros,
@@ -153,25 +171,25 @@ function HomeAdmin() {
     }
   }
 
-  const deudores = useMemo(() => ({
-    ...deudoresQ,
-    data: (deudoresQ.data ?? []).filter((d) => !dismissed.isDescartada('deuda', d.cliente_id)),
-  }), [deudoresQ, dismissed])
-  const esperados = useMemo(() => ({
-    ...esperadosQ,
-    data: (esperadosQ.data ?? []).filter((p) => !dismissed.isDescartada('pedido_esperado', p.contact_name_canon)),
-  }), [esperadosQ, dismissed])
-  const anomalos = useMemo(() => ({
-    ...anomalosQ,
-    data: (anomalosQ.data ?? []).filter((p) => !dismissed.isDescartada('producto_anomalo', p.product_id ?? p.nombre)),
-  }), [anomalosQ, dismissed])
-  const riesgoFuga = useMemo(() => ({
-    ...riesgoFugaQ,
-    data: (riesgoFugaQ.data ?? []).filter((c) => !dismissed.isDescartada('riesgo_fuga', c.contact_name_canon)),
-  }), [riesgoFugaQ, dismissed])
-  const costes = useMemo(() => ({
-    ...pvpQ,
-    data: (pvpQ.data ?? [])
+  const isDescartada = dismissed.isDescartada
+  const deudoresData = useMemo(
+    () => (deudoresQ.data ?? []).filter((d) => !isDescartada('deuda', d.cliente_id)),
+    [deudoresQ.data, isDescartada],
+  )
+  const esperadosData = useMemo(
+    () => (esperadosQ.data ?? []).filter((p) => !isDescartada('pedido_esperado', p.contact_name_canon)),
+    [esperadosQ.data, isDescartada],
+  )
+  const anomalosData = useMemo(
+    () => (anomalosQ.data ?? []).filter((p) => !isDescartada('producto_anomalo', p.product_id ?? p.nombre)),
+    [anomalosQ.data, isDescartada],
+  )
+  const riesgoFugaData = useMemo(
+    () => (riesgoFugaQ.data ?? []).filter((c) => !isDescartada('riesgo_fuga', c.contact_name_canon)),
+    [riesgoFugaQ.data, isDescartada],
+  )
+  const costesData = useMemo(
+    () => (pvpQ.data ?? [])
       .slice(0, 20)
       .map((p): CosteSubiendo => ({
         product_id: p.product_id,
@@ -181,25 +199,26 @@ function HomeAdmin() {
         variacion_pct: p.coste_variacion_pct,
         ultima_compra: p.ultima_compra,
       }))
-      .filter((p) => !dismissed.isDescartada('coste_subiendo', p.product_id)),
-  }), [pvpQ, dismissed])
+      .filter((p) => !isDescartada('coste_subiendo', p.product_id)),
+    [pvpQ.data, isDescartada],
+  )
 
-  const totalDeuda        = (deudores.data ?? []).reduce((s, d) => s + d.pendiente, 0)
-  const totalVencido      = (deudores.data ?? []).reduce((s, d) => s + d.vencido, 0)
-  const esperadosUrgentes = (esperados.data ?? []).filter(p => p.prioridad === 'urgente' || p.prioridad === 'pronto')
+  const totalDeuda        = deudoresData.reduce((s, d) => s + d.pendiente, 0)
+  const totalVencido      = deudoresData.reduce((s, d) => s + d.vencido, 0)
+  const esperadosUrgentes = esperadosData.filter(p => p.prioridad === 'urgente' || p.prioridad === 'pronto')
 
   const totalAlertas = [
-    deudores.data?.length ?? 0,
+    deudoresData.length,
     esperadosUrgentes.length,
-    anomalos.data?.length ?? 0,
-    riesgoFuga.data?.length ?? 0,
+    anomalosData.length,
+    riesgoFugaData.length,
     programaQ.data?.length ?? 0,
-    costes.data?.length ?? 0,
+    costesData.length,
   ].reduce((s, n) => s + n, 0)
 
   const hayCriticas =
     totalVencido > 0 ||
-    (riesgoFuga.data ?? []).some(c => c.severidad === 'critica') ||
+    riesgoFugaData.some(c => c.severidad === 'critica') ||
     (programaQ.data ?? []).some(c => c.prioridad === 'alta' || c.programa_manual === 'atencion')
 
   return (
@@ -217,18 +236,25 @@ function HomeAdmin() {
 
             {/* 0 — Ruleta (semiadmins también juegan como un trabajador más) */}
             {INCENTIVOS_TRABAJADORES_VISIBLES && esTrabajador && (
-              <div className="space-y-[22px]">
-                <PeopleCoachCard />
-                <PeopleSharedProfileCard />
-                <RuletaSelfCard />
-                <RuletaPremiosSelfCard compact />
-              </div>
+              <Suspense fallback={null}>
+                <div className="space-y-[22px]">
+                  <PeopleCoachCard />
+                  <PeopleSharedProfileCard />
+                  <RuletaSelfCard />
+                  <RuletaPremiosSelfCard compact />
+                </div>
+              </Suspense>
             )}
 
             {/* 1 — Estado ejecutivo empresa */}
+            {/* gestor_cobros también ve el panel completo, como antes de la optimización. */}
             <PanelEmpresa />
 
-            {isAdmin && <PeopleSharedSummariesCard />}
+            {isAdmin && (
+              <Suspense fallback={null}>
+                <PeopleSharedSummariesCard />
+              </Suspense>
+            )}
 
             {/* 2 — Centro de alertas: feed expandible por categoría */}
             {(isAdmin || isGestorCobros) && (
@@ -265,12 +291,12 @@ function HomeAdmin() {
                     titulo="Cobros pendientes"
                     Icon={HandCoins}
                     severidad={totalVencido > 0 ? 'critica' : totalDeuda > 0 ? 'aviso' : 'ok'}
-                    count={deudores.data?.length ?? 0}
+                    count={deudoresData.length}
                     meta={totalDeuda > 0 ? `${eur(totalDeuda)} · ${eur(totalVencido)} vencido` : undefined}
                     to="/cobros"
                     loading={deudoresQ.isLoading}
                   >
-                    <DeudoresList rows={deudores.data} onDismiss={(id, label) => handleDismiss('deuda', id, label)} />
+                    <DeudoresList rows={deudoresData} onDismiss={(id, label) => handleDismiss('deuda', id, label)} />
                   </AlertRow>
 
                   {isAdmin && (
@@ -283,34 +309,34 @@ function HomeAdmin() {
                     to="/manager"
                     loading={esperadosQ.isLoading}
                   >
-                    <EsperadosList rows={esperados.data ?? []} mostrarTodos onDismiss={(id, label) => handleDismiss('pedido_esperado', id, label)} />
+                    <EsperadosList rows={esperadosData} mostrarTodos onDismiss={(id, label) => handleDismiss('pedido_esperado', id, label)} />
                   </AlertRow>
 
                   <AlertRow
                     titulo="Margen anómalo"
                     Icon={Package}
-                    severidad={(anomalos.data?.length ?? 0) > 0 ? 'aviso' : 'ok'}
-                    count={anomalos.data?.length ?? 0}
+                    severidad={anomalosData.length > 0 ? 'aviso' : 'ok'}
+                    count={anomalosData.length}
                     meta="últimos 30 días"
                     to="/manager"
                     loading={!analyticsReady || anomalosQ.isLoading}
                   >
-                    <ProductosList rows={anomalos.data} onDismiss={(id, label) => handleDismiss('producto_anomalo', id, label)} />
+                    <ProductosList rows={anomalosData} onDismiss={(id, label) => handleDismiss('producto_anomalo', id, label)} />
                   </AlertRow>
 
                   <AlertRow
                     titulo="Riesgo de fuga"
                     Icon={UserMinus}
                     severidad={
-                      (riesgoFuga.data ?? []).some(c => c.severidad === 'critica') ? 'critica'
-                      : (riesgoFuga.data?.length ?? 0) > 0 ? 'aviso'
+                      riesgoFugaData.some(c => c.severidad === 'critica') ? 'critica'
+                      : riesgoFugaData.length > 0 ? 'aviso'
                       : 'ok'
                     }
-                    count={riesgoFuga.data?.length ?? 0}
+                    count={riesgoFugaData.length}
                     to="/manager"
                     loading={riesgoFugaQ.isLoading}
                   >
-                    <RiesgoFugaList rows={riesgoFuga.data} onDismiss={(id, label) => handleDismiss('riesgo_fuga', id, label)} />
+                    <RiesgoFugaList rows={riesgoFugaData} onDismiss={(id, label) => handleDismiss('riesgo_fuga', id, label)} />
                   </AlertRow>
 
                   <AlertRow
@@ -331,13 +357,13 @@ function HomeAdmin() {
                   <AlertRow
                     titulo="Costes subiendo"
                     Icon={TrendingUp}
-                    severidad={(costes.data?.length ?? 0) > 0 ? 'aviso' : 'ok'}
-                    count={costes.data?.length ?? 0}
+                    severidad={costesData.length > 0 ? 'aviso' : 'ok'}
+                    count={costesData.length}
                     meta="≥15% últimos 14d vs 90d"
                     to="/manager"
                     loading={!analyticsReady || pvpQ.isLoading}
                   >
-                    <CostesList rows={costes.data} onDismiss={(id, label) => handleDismiss('coste_subiendo', id, label)} />
+                    <CostesList rows={costesData} onDismiss={(id, label) => handleDismiss('coste_subiendo', id, label)} />
                   </AlertRow>
                     </>
                   )}
@@ -351,7 +377,11 @@ function HomeAdmin() {
             )}
 
             {/* 3 — Briefing IA */}
-            {isAdmin && <BriefingDiarioCard />}
+            {isAdmin && (
+              <Suspense fallback={<div className="ao-card h-40 animate-pulse" />}>
+                <BriefingDiarioCard />
+              </Suspense>
+            )}
           </div>
 
           {/* ── SIDEBAR ── */}
@@ -400,16 +430,18 @@ function HomeEmpleado() {
       <div className="ao-page max-w-3xl">
 
       <div className="space-y-[22px]">
-        <NotificacionesPanel />
-        <PeopleCoachCard />
-        <PeopleSharedProfileCard />
-        <FichajeCard />
-        {INCENTIVOS_TRABAJADORES_VISIBLES && (
-          <>
-            <RuletaSelfCard />
-            <RuletaPremiosSelfCard compact />
-          </>
-        )}
+        <Suspense fallback={<div className="ao-card h-28 animate-pulse" />}>
+          <NotificacionesPanel />
+          <PeopleCoachCard />
+          <PeopleSharedProfileCard />
+          <FichajeCard />
+          {INCENTIVOS_TRABAJADORES_VISIBLES && (
+            <>
+              <RuletaSelfCard />
+              <RuletaPremiosSelfCard compact />
+            </>
+          )}
+        </Suspense>
 
         <section>
           <h2 className="label-caps mb-3">Tus módulos</h2>

@@ -7,6 +7,7 @@ import { Input } from '@/shared/components/ui/input'
 import { eurosOrDash } from '@/shared/lib/format'
 import { confirm } from '@/shared/lib/confirm'
 import { toast } from '@/shared/lib/toast'
+import { useDebouncedValue } from '@/shared/lib/useDebouncedValue'
 import type { Period } from '../lib/period'
 import type { FacturaListItem } from '../lib/types'
 import { useEliminarFacturas, useFacturasLista, type FacturaFiltros } from '../lib/queries'
@@ -30,7 +31,8 @@ export function FacturasView({ period }: Props) {
   const [tipo, setTipo] = useState<'VENTA' | 'COMPRA' | null>('VENTA')
   const [subtipo, setSubtipo] = useState<string | null>(null)
   const [q, setQ] = useState('')
-  const pageKey = `${tipo ?? 'all'}|${subtipo ?? 'all'}|${q.trim()}|${period.from}|${period.to}`
+  const debouncedQ = useDebouncedValue(q.trim(), 250)
+  const pageKey = `${tipo ?? 'all'}|${subtipo ?? 'all'}|${debouncedQ}|${period.from}|${period.to}`
   const [pageState, setPageState] = useState({ key: pageKey, page: 1 })
   const page = pageState.key === pageKey ? pageState.page : 1
   const setPage = (next: number | ((prev: number) => number)) => {
@@ -43,7 +45,7 @@ export function FacturasView({ period }: Props) {
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
   const [generarOpen, setGenerarOpen] = useState(false)
 
-  const filtros: FacturaFiltros = { tipo, subtipo, q: q.trim() || null, page, pageSize: PAGE_SIZE }
+  const filtros: FacturaFiltros = { tipo, subtipo, q: debouncedQ || null, page, pageSize: PAGE_SIZE }
   const { data, isLoading } = useFacturasLista(period, filtros)
   const eliminar = useEliminarFacturas()
 

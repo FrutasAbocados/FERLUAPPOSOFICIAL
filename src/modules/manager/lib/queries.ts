@@ -87,6 +87,7 @@ export function useForecast() {
 export function useClientesLista(period: Period) {
   return useQuery({
     queryKey: ['manager', 'clientes', periodKey(period)] as const,
+    staleTime: STALE_5M,
     queryFn: async (): Promise<ClienteListItem[]> => {
       const { data, error } = await supabase.rpc('manager_clientes_lista', {
         p_from: period.from,
@@ -218,6 +219,7 @@ export function useDeleteAlias() {
 export function useProductosLista(period: Period) {
   return useQuery({
     queryKey: ['manager', 'productos', periodKey(period)] as const,
+    staleTime: STALE_5M,
     queryFn: async (): Promise<ProductoListItem[]> => {
       const { data, error } = await supabase.rpc('manager_productos_lista', {
         p_from: period.from, p_to: period.to,
@@ -524,6 +526,7 @@ export function useFacturasLista(period: Period, f: FacturaFiltros) {
   const pageSize = f.pageSize ?? 100
   return useQuery({
     queryKey: ['manager', 'facturas', periodKey(period), f.tipo ?? '', f.subtipo ?? '', f.q ?? '', page, pageSize] as const,
+    staleTime: STALE_5M,
     placeholderData: (prev) => prev,  // mantiene la página anterior visible mientras carga la nueva
     queryFn: async (): Promise<FacturaListItem[]> => {
       const { data, error } = await supabase.rpc('manager_facturas_lista', {
@@ -586,6 +589,7 @@ export function useFacturaDetalle(facturaId: string | null) {
 export function useAbueloFacturas(period: Period) {
   return useQuery({
     queryKey: ['manager', 'abuelo', periodKey(period)] as const,
+    staleTime: STALE_5M,
     queryFn: async (): Promise<AbueloFactura[]> => {
       const { data, error } = await supabase
         .from('manager_abuelo_facturas')
@@ -664,9 +668,11 @@ export function useDeleteAbueloFactura() {
 }
 
 // Catálogo de productos para autocomplete
-export function useCatalogoProductos(q: string) {
+export function useCatalogoProductos(q: string, enabled = true) {
   return useQuery({
     queryKey: ['manager', 'catalogo', q] as const,
+    enabled,
+    staleTime: STALE_5M,
     queryFn: async (): Promise<CatalogoProducto[]> => {
       const { data, error } = await supabase.rpc('manager_catalogo_productos', { p_q: q || null, p_limit: 30 })
       if (error) throw error
