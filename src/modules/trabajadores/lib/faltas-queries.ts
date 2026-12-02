@@ -66,21 +66,31 @@ const mapRegistro = (r: FilaCruda): FaltaRegistro => {
   }
 }
 
-/** Faltas entre dos fechas (incluidas). RLS limita al trabajador a las suyas. */
-export function useFaltasRegistros(desde: string, hasta: string) {
+/**
+ * Faltas entre dos fechas (incluidas). RLS limita al trabajador a las suyas.
+ * El coste normal (coste de compra) solo lo puede leer administración: `conCoste`.
+ */
+export function useFaltasRegistros(desde: string, hasta: string, conCoste = false) {
   return useQuery({
-    queryKey: ['trabajadores', 'faltas', 'registros', desde, hasta] as const,
+    queryKey: ['trabajadores', 'faltas', 'registros', desde, hasta, conCoste] as const,
     queryFn: async (): Promise<FaltaRegistro[]> => {
-      const { data, error } = await supabase
-        .from('trabajadores_faltas')
-        .select('id, empleado_id, fecha, referencia, motivo, nota, cantidad, unidad, precio_fuera, coste_normal, created_at, empleados:empleado_id(nombre)')
-        .gte('fecha', desde)
-        .lte('fecha', hasta)
-        .order('fecha', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(3000)
-      if (error) throw error
-      return ((data ?? []) as FilaCruda[]).map(mapRegistro)
+      const [filas, costes] = await Promise.all([
+        supabase
+          .from('trabajadores_faltas')
+          .select('id, empleado_id, fecha, referencia, motivo, nota, cantidad, unidad, precio_fuera, created_at, empleados:empleado_id(nombre)')
+          .gte('fecha', desde)
+          .lte('fecha', hasta)
+          .order('fecha', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(3000),
+        conCoste
+          ? supabase.rpc('faltas_costes_normales', { p_desde: desde, p_hasta: hasta })
+          : Promise.resolve({ data: [], error: null }),
+      ])
+      if (filas.error) throw filas.error
+      if (costes.error) throw costes.error
+      const coste = new Map(((costes.data ?? []) as { id: string; coste_normal: number | string | null }[]).map(c => [c.id, c.coste_normal]))
+      return ((filas.data ?? []) as FilaCruda[]).map(r => mapRegistro({ ...r, coste_normal: coste.get(String(r.id)) ?? null }))
     },
   })
 }

@@ -377,7 +377,7 @@ function FaltasSupervision({ empleadoId }: { empleadoId: string | null }) {
   const [mes, setMes] = useState(() => hoy.slice(0, 7))
   const desde = `${mes}-01`
   const hasta = format(subDays(addMonths(parseISO(desde), 1), 1), 'yyyy-MM-dd')
-  const registros = useFaltasRegistros(desde, hasta)
+  const registros = useFaltasRegistros(desde, hasta, true)
   const borrar = useBorrarFalta()
   const [filtroEmp, setFiltroEmp] = useState('todos')
   const [filtroMotivo, setFiltroMotivo] = useState<'todos' | FaltaMotivo>('todos')
