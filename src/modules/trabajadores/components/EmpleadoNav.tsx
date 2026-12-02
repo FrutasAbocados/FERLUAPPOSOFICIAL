@@ -11,6 +11,7 @@ import {
   Gift,
   Handshake,
   MoreHorizontal,
+  PackageX,
   ReceiptText,
   Scale,
   ShieldAlert,
@@ -19,12 +20,13 @@ import {
 } from 'lucide-react'
 import { INCENTIVOS_TRABAJADORES_VISIBLES, esTabIncentivos } from '../lib/features'
 
-export type EmpleadoTab = 'dashboard' | 'turnos' | 'puntos' | 'premios' | 'credito' | 'colab' | 'vacaciones' | 'cierre' | 'horas_extras' | 'incidencias' | 'disciplina' | 'pedidos_tarde' | 'merma'
+export type EmpleadoTab = 'dashboard' | 'turnos' | 'puntos' | 'premios' | 'credito' | 'colab' | 'vacaciones' | 'cierre' | 'horas_extras' | 'incidencias' | 'disciplina' | 'pedidos_tarde' | 'merma' | 'faltas'
 
 const ALL_TABS = [
   { k: 'dashboard',   l: 'Inicio',      Icon: BarChart3 },
   { k: 'turnos',      l: 'Turnos',      Icon: CalendarClock },
   { k: 'cierre',      l: 'Mi cierre',   Icon: ClipboardCheck },
+  { k: 'faltas',      l: 'Faltas',      Icon: PackageX },
   { k: 'incidencias', l: 'Incidencias', Icon: ClipboardList },
   { k: 'disciplina',  l: 'Disciplina',  Icon: ShieldAlert },
   { k: 'puntos',      l: 'Puntos',      Icon: Award },
@@ -37,7 +39,9 @@ const ALL_TABS = [
   { k: 'merma',       l: 'Merma',       Icon: Scale, soloMerma: true },
 ] as const
 
-const MOBILE_PRIMARY_KEYS = ['dashboard', 'turnos', 'cierre', 'incidencias', 'merma'] as const
+// Barra inferior: las 5 primeras visibles en este orden; el resto va a «Más».
+const MOBILE_PRIORIDAD = ['dashboard', 'turnos', 'cierre', 'merma', 'faltas', 'incidencias'] as const
+const MOBILE_MAX = 5
 
 export function EmpleadoNav({
   tab,
@@ -56,12 +60,11 @@ export function EmpleadoNav({
     && (!('soloMerma' in t) || showMerma)
     && (INCENTIVOS_TRABAJADORES_VISIBLES || !esTabIncentivos(t.k))
   )
-  const mobilePrimaryTabs = visibleTabs.filter(t =>
-    MOBILE_PRIMARY_KEYS.includes(t.k as (typeof MOBILE_PRIMARY_KEYS)[number]),
+  const mobilePrimaryKeys = new Set<string>(
+    MOBILE_PRIORIDAD.filter(k => visibleTabs.some(t => t.k === k)).slice(0, MOBILE_MAX),
   )
-  const mobileMoreTabs = visibleTabs.filter(t =>
-    !MOBILE_PRIMARY_KEYS.includes(t.k as (typeof MOBILE_PRIMARY_KEYS)[number]),
-  )
+  const mobilePrimaryTabs = visibleTabs.filter(t => mobilePrimaryKeys.has(t.k))
+  const mobileMoreTabs = visibleTabs.filter(t => !mobilePrimaryKeys.has(t.k))
   const moreActive = mobileMoreTabs.some(t => t.k === tab)
 
   const selectTab = (nextTab: EmpleadoTab) => {
