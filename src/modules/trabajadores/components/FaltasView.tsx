@@ -5,17 +5,22 @@ import { ChevronLeft, ChevronRight, Loader2, PackageX, Plus, Search, Trash2, X }
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { errorMessage } from '@/shared/lib/errors'
-import { euros, eurosOrDash } from '@/shared/lib/format'
+import { euros } from '@/shared/lib/format'
 import { toast } from '@/shared/lib/toast'
 import { confirm } from '@/shared/lib/confirm'
 import type { EmpleadoPropio } from '../lib/useEmpleadoPropio'
 import {
   FALTA_MOTIVOS,
+  FALTA_UNIDADES,
   MOTIVO_LABEL,
   buscarReferencias,
+  cantidadTexto,
   hoyMadrid,
+  nombreUnidad,
   normalizar,
+  parseCantidad,
   parseImporte,
+  perdidaFalta,
   useBorrarFalta,
   useCorregirFalta,
   useFaltasReferencias,
@@ -23,7 +28,30 @@ import {
   useGuardarFalta,
   type FaltaMotivo,
   type FaltaRegistro,
+  type FaltaUnidad,
 } from '../lib/faltas-queries'
+
+const precioTexto = (r: FaltaRegistro) => (r.precio_fuera === null ? '—' : `${euros(r.precio_fuera)}/${nombreUnidad(r.unidad)}`)
+const sumaPerdida = (rows: FaltaRegistro[]) => rows.reduce((s, r) => s + (perdidaFalta(r) ?? 0), 0)
+
+function SelectorUnidad({ value, onChange, className = '' }: { value: FaltaUnidad; onChange: (u: FaltaUnidad) => void; className?: string }) {
+  return (
+    <select
+      aria-label="Formato"
+      value={value}
+      onChange={(e) => onChange(e.target.value as FaltaUnidad)}
+      className={`h-10 rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 text-sm text-[var(--ink)] ${className}`}
+    >
+      {FALTA_UNIDADES.map(u => <option key={u} value={u}>{nombreUnidad(u)}</option>)}
+    </select>
+  )
+}
+
+/** Pérdida con signo: rojo si comprar fuera costó más que lo normal. */
+function Perdida({ valor, className = '' }: { valor: number | null; className?: string }) {
+  if (valor === null) return <span className={`text-[var(--ink-mute)] ${className}`}>—</span>
+  return <span className={`tabular-nums font-semibold ${valor > 0 ? 'text-red-400' : 'text-emerald-500'} ${className}`}>{valor > 0 ? '+' : ''}{euros(valor)}</span>
+}
 
 const fechaLarga = (iso: string) => format(parseISO(iso), "EEEE d 'de' MMMM", { locale: es })
 
@@ -99,20 +127,26 @@ function FormFalta({ empleadoId }: { empleadoId: string | null }) {
   const [referencia, setReferencia] = useState('')
   const [motivo, setMotivo] = useState<FaltaMotivo | null>(null)
   const [nota, setNota] = useState('')
-  const [importe, setImporte] = useState('')
+  const [cantidad, setCantidad] = useState('')
+  const [unidad, setUnidad] = useState<FaltaUnidad>('kg')
+  const [precio, setPrecio] = useState('')
 
   const enviar = async () => {
     if (!referencia.trim()) { toast({ title: 'Falta el artículo', variant: 'error' }); return }
     if (!motivo) { toast({ title: 'Elige el motivo de la falta', variant: 'error' }); return }
     if (motivo === 'otro' && !nota.trim()) { toast({ title: 'Explica qué ha pasado', description: 'Con «Otro» hay que escribir el motivo.', variant: 'error' }); return }
-    const imp = parseImporte(importe)
-    if (importe.trim() && imp === null) { toast({ title: 'Importe no válido', description: 'Ejemplo: 12,50', variant: 'error' }); return }
+    const cant = parseCantidad(cantidad)
+    if (cant === null) { toast({ title: 'Pon la cantidad', description: 'Ejemplo: 2,5 kg o 3 bolsas', variant: 'error' }); return }
+    const pf = parseImporte(precio)
+    if (precio.trim() && pf === null) { toast({ title: 'Precio no válido', description: 'Ejemplo: 1,80', variant: 'error' }); return }
     try {
-      await guardar.mutateAsync({ empleadoId, referencia, motivo, nota, importe: imp })
+      await guardar.mutateAsync({ empleadoId, referencia, motivo, nota, cantidad: cant, unidad, precio_fuera: pf })
       setReferencia('')
       setMotivo(null)
       setNota('')
-      setImporte('')
+      setCantidad('')
+      setUnidad('kg')
+      setPrecio('')
       toast({ title: 'Falta apuntada', variant: 'success' })
     } catch (err) {
       toast({ title: 'No se pudo guardar', description: errorMessage(err), variant: 'error' })
@@ -124,6 +158,17 @@ function FormFalta({ empleadoId }: { empleadoId: string | null }) {
       <div>
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--ink-mute)]">Artículo que ha faltado</label>
         <BuscadorReferencia value={referencia} onChange={setReferencia} catalogo={catalogo} />
+      </div>
+
+      <div className="grid grid-cols-[1fr_104px] gap-2">
+        <div>
+          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--ink-mute)]">Cantidad que faltó</label>
+          <Input inputMode="decimal" value={cantidad} onChange={(e) => setCantidad(e.target.value)} placeholder="ej. 2,5" className="h-10 text-right tabular-nums" />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--ink-mute)]">Formato</label>
+          <SelectorUnidad value={unidad} onChange={setUnidad} className="w-full" />
+        </div>
       </div>
 
       <div>
@@ -161,9 +206,9 @@ function FormFalta({ empleadoId }: { empleadoId: string | null }) {
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="w-40">
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--ink-mute)]">Compra fuera (€, opcional)</label>
-          <Input inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} placeholder="0,00" className="h-10 text-right tabular-nums" />
+        <div className="w-44">
+          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--ink-mute)]">Precio fuera (€/{nombreUnidad(unidad)})</label>
+          <Input inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="opcional" className="h-10 text-right tabular-nums" />
         </div>
         <Button type="button" onClick={enviar} disabled={guardar.isPending}>
           {guardar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Apuntar falta
@@ -191,9 +236,11 @@ function FilaFalta({ r, onBorrar }: { r: FaltaRegistro; onBorrar?: (r: FaltaRegi
           <span className="font-medium text-[var(--ink)]">{r.referencia}</span>
           <MotivoChip motivo={r.motivo} />
         </div>
+        <p className="mt-0.5 text-xs tabular-nums text-[var(--ink-dim)]">
+          {cantidadTexto(r.cantidad, r.unidad)}{r.precio_fuera !== null && <> · fuera a {precioTexto(r)}</>}
+        </p>
         {r.nota && <p className="mt-0.5 text-xs text-[var(--ink-dim)]">{r.nota}</p>}
       </div>
-      {r.importe !== null && <span className="tabular-nums font-semibold text-[var(--ink)]">{euros(r.importe)}</span>}
       {onBorrar && (
         <button
           type="button"
@@ -278,29 +325,29 @@ function FaltasEmpleado({ empleado }: { empleado: EmpleadoPropio }) {
 
 // ── Vista administración ─────────────────────────────────────────────────────
 
-function ImporteInline({ r }: { r: FaltaRegistro }) {
+function PrecioInline({ r }: { r: FaltaRegistro }) {
   const corregir = useCorregirFalta()
-  const inicial = r.importe === null ? '' : String(r.importe).replace('.', ',')
+  const inicial = r.precio_fuera === null ? '' : String(r.precio_fuera).replace('.', ',')
   const [v, setV] = useState(inicial)
   const guardar = async () => {
     if (v === inicial) return
     const imp = parseImporte(v)
-    if (v.trim() && imp === null) { toast({ title: 'Importe no válido', variant: 'error' }); setV(inicial); return }
-    try { await corregir.mutateAsync({ id: r.id, patch: { importe: imp } }) } catch (err) {
+    if (v.trim() && imp === null) { toast({ title: 'Precio no válido', variant: 'error' }); setV(inicial); return }
+    try { await corregir.mutateAsync({ id: r.id, patch: { precio_fuera: imp } }) } catch (err) {
       setV(inicial)
       toast({ title: 'No se pudo guardar', description: errorMessage(err), variant: 'error' })
     }
   }
   return (
     <Input
-      aria-label={`Importe ${r.referencia}`}
+      aria-label={`Precio fuera ${r.referencia}`}
       inputMode="decimal"
       value={v}
       placeholder="—"
       onChange={(e) => setV(e.target.value)}
       onBlur={() => void guardar()}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-      className="h-8 w-24 text-right tabular-nums"
+      className="h-8 w-20 text-right tabular-nums"
     />
   )
 }
@@ -345,7 +392,7 @@ function FaltasSupervision({ empleadoId }: { empleadoId: string | null }) {
 
   const porMotivo = useMemo(() => FALTA_MOTIVOS.map(m => {
     const items = all.filter(r => r.motivo === m && (filtroEmp === 'todos' || (r.empleado_id ?? 'admin') === filtroEmp))
-    return { m, veces: items.length, importe: items.reduce((s, r) => s + (r.importe ?? 0), 0) }
+    return { m, veces: items.length, perdida: sumaPerdida(items) }
   }), [all, filtroEmp])
 
   const porDia = useMemo(() => {
@@ -364,12 +411,17 @@ function FaltasSupervision({ empleadoId }: { empleadoId: string | null }) {
       const cuenta = new Map<FaltaMotivo, number>()
       for (const r of items) cuenta.set(r.motivo, (cuenta.get(r.motivo) ?? 0) + 1)
       const principal = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0][0]
-      return { ref, veces: items.length, principal, importe: items.reduce((s, r) => s + (r.importe ?? 0), 0) }
-    }).sort((a, b) => b.importe - a.importe || b.veces - a.veces)
+      const porUnidad = new Map<FaltaUnidad, number>()
+      for (const r of items) porUnidad.set(r.unidad, (porUnidad.get(r.unidad) ?? 0) + r.cantidad)
+      const cantidad = [...porUnidad.entries()].map(([u, n]) => cantidadTexto(Math.round(n * 1000) / 1000, u)).join(' · ')
+      return { ref, veces: items.length, principal, cantidad, perdida: sumaPerdida(items) }
+    }).sort((a, b) => b.perdida - a.perdida || b.veces - a.veces)
   }, [rows])
 
-  const totalImporte = rows.reduce((s, r) => s + (r.importe ?? 0), 0)
-  const sinImporte = rows.filter(r => r.importe === null).length
+  const totalPerdida = sumaPerdida(rows)
+  const gastadoFuera = rows.reduce((s, r) => s + (r.precio_fuera === null ? 0 : r.precio_fuera * r.cantidad), 0)
+  const sinPrecio = rows.filter(r => r.precio_fuera === null).length
+  const sinCoste = rows.filter(r => r.precio_fuera !== null && r.coste_normal === null).length
 
   const borrarRegistro = async (r: FaltaRegistro) => {
     const ok = await confirm({ title: 'Borrar falta', description: `${r.empleado_nombre ?? ''} · ${r.referencia} · ${MOTIVO_LABEL[r.motivo]}`, confirmLabel: 'Borrar', variant: 'danger' })
@@ -412,11 +464,13 @@ function FaltasSupervision({ empleadoId }: { empleadoId: string | null }) {
           <div className="font-display text-xl font-bold tabular-nums text-[var(--ink)]">{rows.length}</div>
         </div>
         <div className="ao-card p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-mute)]">Compra fuera</div>
-          <div className="font-display text-xl font-bold tabular-nums text-[var(--ink)]">{euros(totalImporte)}</div>
-          {sinImporte > 0 && <div className="text-[11px] tabular-nums text-amber-400">{sinImporte} sin importe</div>}
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-mute)]">Pérdida vs. coste normal</div>
+          <Perdida valor={totalPerdida || null} className="font-display text-xl" />
+          <div className="text-[11px] tabular-nums text-[var(--ink-dim)]">Comprado fuera {euros(gastadoFuera)}</div>
+          {sinPrecio > 0 && <div className="text-[11px] tabular-nums text-amber-400">{sinPrecio} sin precio de fuera</div>}
+          {sinCoste > 0 && <div className="text-[11px] tabular-nums text-amber-400">{sinCoste} sin coste en Manager</div>}
         </div>
-        {porMotivo.map(({ m, veces, importe }) => (
+        {porMotivo.map(({ m, veces, perdida }) => (
           <button
             key={m}
             type="button"
@@ -426,7 +480,7 @@ function FaltasSupervision({ empleadoId }: { empleadoId: string | null }) {
           >
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-mute)]">{MOTIVO_LABEL[m]}</div>
             <div className="font-display text-xl font-bold tabular-nums text-[var(--ink)]">{veces}</div>
-            <div className="text-[11px] tabular-nums text-[var(--ink-dim)]">{eurosOrDash(importe || null)}</div>
+            <Perdida valor={perdida || null} className="text-[11px]" />
           </button>
         ))}
       </div>
@@ -463,7 +517,8 @@ function FaltasSupervision({ empleadoId }: { empleadoId: string | null }) {
                 <th className="px-3 py-2">Artículo</th>
                 <th className="px-3 py-2">Motivo principal</th>
                 <th className="px-3 py-2 text-right">Veces</th>
-                <th className="px-3 py-2 text-right">Compra fuera</th>
+                <th className="px-3 py-2 text-right">Cantidad</th>
+                <th className="px-3 py-2 text-right">Pérdida</th>
               </tr>
             </thead>
             <tbody>
@@ -472,7 +527,8 @@ function FaltasSupervision({ empleadoId }: { empleadoId: string | null }) {
                   <td className="px-3 py-1.5 text-[var(--ink)]">{v.ref}</td>
                   <td className="px-3 py-1.5"><MotivoChip motivo={v.principal} /></td>
                   <td className="px-3 py-1.5 text-right tabular-nums text-[var(--ink-dim)]">{v.veces}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums font-semibold text-[var(--ink)]">{eurosOrDash(v.importe || null)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums text-[var(--ink-dim)]">{v.cantidad}</td>
+                  <td className="px-3 py-1.5 text-right"><Perdida valor={v.perdida || null} /></td>
                 </tr>
               ))}
             </tbody>
@@ -484,7 +540,7 @@ function FaltasSupervision({ empleadoId }: { empleadoId: string | null }) {
             <div key={fecha} className="ao-card overflow-x-auto">
               <div className="flex items-center justify-between border-b border-[var(--line)] px-3 py-2 text-sm">
                 <span className="font-semibold capitalize text-[var(--ink)]">{fechaLarga(fecha)}</span>
-                <span className="tabular-nums text-[var(--ink-dim)]">{items.length} · {eurosOrDash(items.reduce((s, r) => s + (r.importe ?? 0), 0) || null)}</span>
+                <span className="flex items-center gap-2 tabular-nums text-[var(--ink-dim)]">{items.length} <Perdida valor={sumaPerdida(items) || null} /></span>
               </div>
               <table className="w-full text-sm">
                 <tbody>
@@ -495,8 +551,15 @@ function FaltasSupervision({ empleadoId }: { empleadoId: string | null }) {
                         <div className="text-[var(--ink)]">{r.referencia}</div>
                         {r.nota && <div className="text-xs text-[var(--ink-dim)]">{r.nota}</div>}
                       </td>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-[var(--ink)]">{cantidadTexto(r.cantidad, r.unidad)}</td>
                       <td className="px-2 py-1"><MotivoInline r={r} /></td>
-                      <td className="px-2 py-1 text-right"><ImporteInline key={`${r.id}-${r.importe}`} r={r} /></td>
+                      <td className="px-2 py-1 text-right">
+                        <PrecioInline key={`${r.id}-${r.precio_fuera}`} r={r} />
+                        <div className="mt-0.5 whitespace-nowrap text-[10px] tabular-nums text-[var(--ink-mute)]">
+                          normal {r.coste_normal === null ? '—' : euros(r.coste_normal)}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-right"><Perdida valor={perdidaFalta(r)} /></td>
                       <td className="w-10 px-1 py-1 text-right">
                         <button
                           type="button"
