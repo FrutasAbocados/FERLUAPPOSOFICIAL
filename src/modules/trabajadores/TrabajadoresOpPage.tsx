@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Award, BarChart3, CalendarClock, CalendarOff, ClipboardList, Clock4, Fingerprint, ReceiptText, Scale, ShieldAlert, ShoppingBasket, Sparkles, Target } from 'lucide-react'
+import { Award, BarChart3, CalendarClock, CalendarOff, ClipboardList, Clock4, Fingerprint, PackageX, ReceiptText, Scale, ShieldAlert, ShoppingBasket, Sparkles, Target } from 'lucide-react'
 import { useAuth } from '@/shared/auth/useAuth'
 import { EmpleadoNav, type EmpleadoTab } from './components/EmpleadoNav'
 import { useEmpleadoPropio } from './lib/useEmpleadoPropio'
@@ -29,8 +29,9 @@ const IncidenciasView = lazy(() => import('./components/IncidenciasView').then(m
 const DisciplinaView = lazy(() => import('./components/DisciplinaView').then(m => ({ default: m.DisciplinaView })))
 const PedidosTardeView = lazy(() => import('./components/PedidosTardeView').then(m => ({ default: m.PedidosTardeView })))
 const MermaView = lazy(() => import('./components/MermaView').then(m => ({ default: m.MermaView })))
+const FaltasView = lazy(() => import('./components/FaltasView').then(m => ({ default: m.FaltasView })))
 
-type Tab = 'dashboard' | 'puntos' | 'premios' | 'vacaciones' | 'credito' | 'horas_extras' | 'fichajes' | 'turnos' | 'ruleta' | 'productividad' | 'incidencias' | 'disciplina' | 'colab' | 'cierre' | 'pedidos_tarde' | 'merma'
+type Tab = 'dashboard' | 'puntos' | 'premios' | 'vacaciones' | 'credito' | 'horas_extras' | 'fichajes' | 'turnos' | 'ruleta' | 'productividad' | 'incidencias' | 'disciplina' | 'colab' | 'cierre' | 'pedidos_tarde' | 'merma' | 'faltas'
 
 const TABS: Array<{ k: Tab; l: string; Icon: typeof Award }> = [
   { k: 'dashboard',     l: 'Dashboard',          Icon: BarChart3 },
@@ -44,6 +45,7 @@ const TABS: Array<{ k: Tab; l: string; Icon: typeof Award }> = [
   { k: 'productividad', l: 'Plus productividad', Icon: Target },
   { k: 'incidencias',   l: 'Incidencias',        Icon: ClipboardList },
   { k: 'disciplina',    l: 'Disciplina',         Icon: ShieldAlert },
+  { k: 'faltas',        l: 'Faltas',             Icon: PackageX },
 ]
 
 const MERMA_ADMIN_TAB: { k: Tab; l: string; Icon: typeof Award } = { k: 'merma', l: 'Merma', Icon: Scale }
@@ -54,7 +56,7 @@ const PEDIDOS_TARDE_ADMIN_TAB: { k: Tab; l: string; Icon: typeof Award } = {
   Icon: ReceiptText,
 }
 
-const TABS_EMPLEADO: Tab[] = ['dashboard', 'turnos', 'cierre', 'incidencias', 'disciplina', 'puntos', 'premios', 'vacaciones', 'horas_extras', 'credito', 'colab', 'pedidos_tarde', 'merma']
+const TABS_EMPLEADO: Tab[] = ['dashboard', 'turnos', 'cierre', 'incidencias', 'disciplina', 'puntos', 'premios', 'vacaciones', 'horas_extras', 'credito', 'colab', 'pedidos_tarde', 'merma', 'faltas']
 const TAB_KEYS = new Set<string>([...TABS.map(t => t.k), ...TABS_EMPLEADO])
 
 const isTab = (v: string | null | undefined): v is Tab =>
@@ -119,6 +121,7 @@ export function TrabajadoresOpPage() {
         {activeTab === 'disciplina'   && <DisciplinaView />}
         {activeTab === 'pedidos_tarde' && isAdmin && <PedidosTardeView modoSupervision />}
         {activeTab === 'merma' && isAdmin && <MermaView modoSupervision />}
+        {activeTab === 'faltas'       && (isAdmin ? <FaltasView modoSupervision /> : <FaltasPropias />)}
       </Suspense>
     </div>
   )
@@ -168,9 +171,16 @@ function EmpleadoContent({
         {empTab === 'colab'        && (empleado ? <EmpleadoColabView empleado={empleado} /> : <DashboardView modoEmpleado />)}
         {empTab === 'pedidos_tarde' && showPedidosTarde && <PedidosTardeView />}
         {empTab === 'merma'        && showMerma && <MermaView empleado={empleado} />}
+        {empTab === 'faltas'       && <FaltasView empleado={empleado} />}
       </Suspense>
     </div>
   )
+}
+
+/** Roles con barra estándar que no son administración (p. ej. responsable): apuntan las suyas. */
+function FaltasPropias() {
+  const { data: empleado } = useEmpleadoPropio()
+  return <FaltasView empleado={empleado} />
 }
 
 function EmpleadoPremiosView() {
