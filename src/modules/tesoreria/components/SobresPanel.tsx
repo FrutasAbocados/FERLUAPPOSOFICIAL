@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Pencil, Trash2 } from 'lucide-react'
+import { format, parseISO, subDays } from 'date-fns'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { confirm } from '@/shared/lib/confirm'
@@ -11,6 +12,9 @@ import { SobreDetalle } from './SobreDetalle'
 
 export function SobresPanel({ desde, hasta }: { desde: string; hasta: string }) {
   const sobres = useSobres(desde, hasta)
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
+  const ritmo = useSobres(format(subDays(parseISO(hoy), 29), 'yyyy-MM-dd'), hoy)
+  const ritmoPorSobre = new Map(ritmo.data?.map(s => [s.id, s.neto_periodo / 30]))
   const guardar = useGuardarSobre()
   const borrar = useBorrarSobre()
   const [editing, setEditing] = useState<string | null>(null)
@@ -46,6 +50,17 @@ export function SobresPanel({ desde, hasta }: { desde: string; hasta: string }) 
 
   return (
     <section className="grid gap-2" aria-label="Sobres de Tesorería">
+      <div className="ao-panel flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
+        <div>
+          <h2 className="text-sm font-semibold text-[var(--ink)]">Financiación</h2>
+          <p className="text-xs text-[var(--ink-mute)]">Ritmo de cada sobre en 30 días y cobertura de Click &amp; Pay y pólizas.</p>
+        </div>
+        <Button size="sm" variant="outline" asChild>
+          <a href="https://lumotechapp.vercel.app/?view=financing" target="_blank" rel="noopener noreferrer">
+            Ver pagos y cobertura <ArrowUpRight aria-hidden="true" className="size-4" />
+          </a>
+        </Button>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-[var(--ink)]">Sobres</h2>
         <form onSubmit={e => { void save(e) }} className="flex flex-wrap items-center gap-2">
@@ -56,6 +71,7 @@ export function SobresPanel({ desde, hasta }: { desde: string; hasta: string }) 
         </form>
       </div>
       <p className="text-xs text-[var(--ink-mute)]">Acumulado = salidas − devoluciones + ajuste manual. El lápiz permite editar nombre e importe sin cambiar la caja.</p>
+      {ritmo.isError && <p role="status" className="text-xs text-[var(--ink-mute)]">Ritmo de 30 días temporalmente sin datos. <button onClick={() => { void ritmo.refetch() }} className="underline">Reintentar</button></p>}
       {sobres.isError ? (
         <div role="alert" className="text-sm text-[var(--coral)]">No se pudieron cargar los sobres. <button onClick={() => { void sobres.refetch() }} className="underline">Reintentar</button></div>
       ) : sobres.isPending ? <p className="text-xs text-[var(--ink-mute)]">Cargando sobres…</p> : (
@@ -74,6 +90,7 @@ export function SobresPanel({ desde, hasta }: { desde: string; hasta: string }) 
               <div className="tabular-nums text-[11px] text-[var(--ink-mute)]">Salidas {euros(s.salidas_total)} · Devoluciones {euros(s.devoluciones_total)}</div>
               {Math.abs(s.acumulado - s.salidas_total + s.devoluciones_total) >= 0.005 && <div className="tabular-nums text-[11px] text-[var(--ink-mute)]">Ajuste manual: {euros(s.acumulado - s.salidas_total + s.devoluciones_total)}</div>}
               <div className="tabular-nums text-[11px] text-[var(--ink-mute)]">Mes seleccionado: {euros(s.neto_periodo)}</div>
+              {ritmoPorSobre.has(s.id) && <div className="tabular-nums text-xs text-[var(--ink)]">Ritmo neto 30 días: {euros(ritmoPorSobre.get(s.id)!)}/día</div>}
               <div className="mt-1 text-[11px] text-[var(--mint)]">Ver movimientos →</div>
               </button>
             </div>
