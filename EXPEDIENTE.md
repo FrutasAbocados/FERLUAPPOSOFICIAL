@@ -3,7 +3,7 @@
 > Memoria única del proyecto. Si contradice al código o a producción, mandan ellos.
 
 ## En curso
-- Claude · claude/socio-alvaro-resumen · 2026-12-07 · consulta `socio_alvaro_resumen` escrita y probada en local; falta instalar en Ferlu (modo manual) y dar de alta la clave.
+- (nadie registrado en este expediente)
 
 ## Ficha
 | | |
@@ -23,7 +23,7 @@ Aplicación interna de Ferlu; mantener separado el perímetro LumoTech.
 ## Funcionalidades
 | Funcionalidad | Estado | Evidencia |
 |---|---|---|
-| Consulta para la app personal de Álvaro (socio) | Probada en PostgreSQL desechable. Instalación en Ferlu pendiente | `20261207120000_socio_alvaro_resumen.sql` y `tests/socio-alvaro-resumen.sql`: ventas y documentos del mes y ventas de los últimos 12 meses (meses sin ventas a 0, sin fechas futuras), sin clientes ni líneas. Rechaza clave ajena, mala, nula o revocada y el rol `authenticated`. |
+| Consulta para la app personal de Álvaro (socio) | En producción (Ferlu) desde 2026-12-08, autorizado por Luis. Clave `alvaro` dada de alta (solo la huella). Prueba real: clave buena → 12 meses y documentos del mes; clave falsa → 401 | `20261207120000_socio_alvaro_resumen.sql` y `tests/socio-alvaro-resumen.sql`: ventas y documentos del mes y ventas de los últimos 12 meses (meses sin ventas a 0, sin fechas futuras), sin clientes ni líneas. Rechaza clave ajena, mala, nula o revocada y el rol `authenticated`. |
 | Caja: cierres diarios | Código y tabla verificados, sin cambios | `src/modules/cash/lib/queries.ts`, tabla pública `cierres` |
 | Tesorería: movimientos e historial | Tablas verificadas mediante consultas de lectura, sin cambios | `tesoreria_movimientos`, `tesoreria_historial` |
 | Manager: clientes excluidos de ventas | En producción desde 2026-11-24 | `manager_clientes_excluidos` filtrada en `manager_ventas_efectivas`; migración `20261124120000_…`; Alcalde fuera de vista (0 docs), informe 23-nov recalculado |
