@@ -23,6 +23,7 @@ Aplicación interna de Ferlu; mantener separado el perímetro LumoTech.
 ## Funcionalidades
 | Funcionalidad | Estado | Evidencia |
 |---|---|---|
+| Consulta para la app personal de Álvaro (socio) | En producción (Ferlu) desde 2026-12-08, autorizado por Luis. Clave `alvaro` dada de alta (solo la huella). Prueba real: clave buena → 12 meses y documentos del mes; clave falsa → 401 | `20261207120000_socio_alvaro_resumen.sql` y `tests/socio-alvaro-resumen.sql`: ventas y documentos del mes y ventas de los últimos 12 meses (meses sin ventas a 0, sin fechas futuras), sin clientes ni líneas. Rechaza clave ajena, mala, nula o revocada y el rol `authenticated`. |
 | Caja: cierres diarios | Código y tabla verificados, sin cambios | `src/modules/cash/lib/queries.ts`, tabla pública `cierres` |
 | Tesorería: movimientos e historial | Tablas verificadas mediante consultas de lectura, sin cambios | `tesoreria_movimientos`, `tesoreria_historial` |
 | Manager: clientes excluidos de ventas | En producción desde 2026-11-24 | `manager_clientes_excluidos` filtrada en `manager_ventas_efectivas`; migración `20261124120000_…`; Alcalde fuera de vista (0 docs), informe 23-nov recalculado |
@@ -38,6 +39,7 @@ Aplicación interna de Ferlu; mantener separado el perímetro LumoTech.
 | Tesorería: ritmo de sobres y acceso a Financiación | HECHO DEMOSTRADO en build local | Tarjetas de sobres muestran neto de 30 días por día. «Ver pagos y cobertura» abre el módulo privado de LumoLife. Consulta mediante la RPC actual, con sesión y permisos de Ferlu. Build, ESLint del panel y 92 pruebas unitarias aprobados. |
 
 ## Decisiones (con motivo)
+- 2026-12-07 (Luis): Álvaro tendrá una app personal en sus propias cuentas. De AbocadosOS solo ve las ventas agregadas (mes y 12 meses). La merma y su nómina van como importes fijos en su app, no se leen de aquí. La credencial es la fila `alvaro` con alcance `socio_alvaro_resumen`; para cortar el acceso, `active = false`.
 - 2026-12-01 (Luis): los empleados no ven compras (costes de proveedor ni márgenes). Sus pantallas solo usan ventas. Siguen viendo las ventas, que necesitan para el cierre de reparto y los pedidos de tarde.
 - 2026-11-27 (Luis): un albarán de Holded en negativo (abono por devolución, caso MOOSA BAY A263031 = −30,66 €) entra en el cierre tal cual, como deuda, para que cuadre con Holded y Cobros. Efectivo y tarjeta siguen sin admitir negativos.
 - 2026-11-26 (Luis): la Documentación la ve SOLO Luis: ni Álvaro (admin_op), ni trabajadores, ni gestorías, ni nadie de LumoTech. Se controla con la lista `documentacion_acceso` (vacía en el repo; alta como dato) y `puede_ver_documentacion()`; en el menú solo aparece a `admin_full`.
