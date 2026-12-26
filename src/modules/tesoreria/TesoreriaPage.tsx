@@ -18,6 +18,7 @@ import {
   useTesoreriaLista,
   useUpdateMovimiento,
   useSobres,
+  useSobresArchivados,
 } from './lib/queries'
 import { SobresPanel } from './components/SobresPanel'
 import { HistorialTesoreria } from './components/HistorialTesoreria'
@@ -55,6 +56,8 @@ function MovimientoModal({ movimiento, defaultTipo = 'entrada', onClose, desde, 
   const [importe,   setImporte]   = useState(movimiento ? String(movimiento.importe) : '')
   const [categoria, setCategoria] = useState(movimiento?.categoria ?? '')
   const [notas,     setNotas]     = useState(movimiento?.notas     ?? '')
+  const archivados = useSobresArchivados()
+  const sobreArchivado = archivados.data?.find(s => s.id === movimiento?.sobre_id)
   const [sobreId, setSobreId] = useState(movimiento?.sobre_id ?? '')
 
   const cats = tipo === 'entrada' ? CATEGORIAS_ENTRADA : CATEGORIAS_SALIDA
@@ -177,6 +180,7 @@ function MovimientoModal({ movimiento, defaultTipo = 'entrada', onClose, desde, 
             <select id="movimiento-sobre" value={sobreId} onChange={e => setSobreId(e.target.value)} disabled={sobres.isPending || sobres.isError} className="h-9 rounded-md border border-[var(--line-2)] bg-[var(--panel)] px-3 text-sm text-[var(--ink)]">
               <option value="">Sin sobre</option>
               {(sobres.data ?? []).map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+              {sobreArchivado && <option value={sobreArchivado.id}>{sobreArchivado.nombre} (archivado)</option>}
             </select>
             <p className="text-[11px] text-[var(--ink-mute)]">{sobres.isError ? 'No se pudieron cargar los sobres.' : tipo === 'entrada' ? 'Una entrada asignada descuenta del acumulado del sobre.' : 'Una salida asignada suma al acumulado del sobre.'}</p>
           </div>
@@ -230,7 +234,8 @@ export function TesoreriaPage() {
   const kpis  = useTesoreriaKpis(desde, hasta)
   const lista = useTesoreriaLista(desde, hasta)
   const sobres = useSobres(desde, hasta)
-  const nombresSobres = new Map((sobres.data ?? []).map(s => [s.id, s.nombre]))
+  const archivados = useSobresArchivados()
+  const nombresSobres = new Map([...(sobres.data ?? []), ...(archivados.data ?? [])].map(s => [s.id, s.nombre]))
 
   const mesLabel = format(anchor, 'MMMM yyyy', { locale: es })
 

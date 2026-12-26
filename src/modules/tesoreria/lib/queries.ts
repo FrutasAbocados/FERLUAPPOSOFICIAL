@@ -180,6 +180,28 @@ export function useSobres(desde: string, hasta: string) {
   })
 }
 
+export function useSobresArchivados() {
+  return useQuery({
+    queryKey: ['tesoreria', 'sobres-archivados'] as const,
+    queryFn: async (): Promise<{ id: string; nombre: string }[]> => {
+      const { data, error } = await supabase.from('tesoreria_sobres').select('id, nombre').eq('archivado', true).order('nombre')
+      if (error) throw error
+      return data ?? []
+    },
+  })
+}
+
+export function useArchivarSobre() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, archivado }: { id: string; archivado: boolean }) => {
+      const { error } = await supabase.from('tesoreria_sobres').update({ archivado }).eq('id', id).select('id').single()
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['tesoreria'] }),
+  })
+}
+
 export function useSobreMovimientos(sobreId: string) {
   return useQuery({
     queryKey: ['tesoreria', 'sobre-movimientos', sobreId] as const,

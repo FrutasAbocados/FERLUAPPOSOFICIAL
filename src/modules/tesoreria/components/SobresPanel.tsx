@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { ArrowUpRight, Pencil, Trash2 } from 'lucide-react'
+import { Archive, ArrowUpRight, Pencil, Trash2 } from 'lucide-react'
 import { format, parseISO, subDays } from 'date-fns'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { confirm } from '@/shared/lib/confirm'
 import { euros } from '@/shared/lib/format'
 import { toast } from '@/shared/lib/toast'
-import { useBorrarSobre, useGuardarSobre, useSobres } from '../lib/queries'
+import { useArchivarSobre, useBorrarSobre, useGuardarSobre, useSobres, useSobresArchivados } from '../lib/queries'
 import type { SobreResumen } from '../lib/types'
 import { SobreDetalle } from './SobreDetalle'
 
@@ -17,6 +17,8 @@ export function SobresPanel({ desde, hasta }: { desde: string; hasta: string }) 
   const ritmoPorSobre = new Map(ritmo.data?.map(s => [s.id, s.neto_periodo / 30]))
   const guardar = useGuardarSobre()
   const borrar = useBorrarSobre()
+  const archivar = useArchivarSobre()
+  const archivados = useSobresArchivados()
   const [editing, setEditing] = useState<string | null>(null)
   const [nombre, setNombre] = useState('')
   const [importe, setImporte] = useState('')
@@ -35,7 +37,16 @@ export function SobresPanel({ desde, hasta }: { desde: string; hasta: string }) 
       setNombre('')
       setEditing(null)
     } catch (err) {
-      toast({ variant: 'error', title: 'No se pudo guardar el sobre', description: (err as { code?: string }).code === '23505' ? 'Ya existe un sobre con ese nombre.' : String((err as { message?: string }).message ?? err) })
+      toast({ variant: 'error', title: 'No se pudo guardar el sobre', description: (err as { code?: string }).code === '23505' ? 'Ya existe un sobre con ese nombre. Mira también en Archivados.' : String((err as { message?: string }).message ?? err) })
+    }
+  }
+
+  async function cambiarArchivo(id: string, nombreSobre: string, archivado: boolean) {
+    try {
+      await archivar.mutateAsync({ id, archivado })
+      toast({ variant: 'success', title: archivado ? 'Sobre archivado' : 'Sobre recuperado', description: nombreSobre })
+    } catch {
+      toast({ variant: 'error', title: archivado ? 'No se pudo archivar' : 'No se pudo recuperar', description: 'Vuelve a intentarlo.' })
     }
   }
 
@@ -82,6 +93,7 @@ export function SobresPanel({ desde, hasta }: { desde: string; hasta: string }) 
                 <button onClick={() => setDetalleId(s.id)} className="min-w-0 flex-1 truncate text-left text-xs font-medium text-[var(--ink)] hover:underline">{s.nombre}</button>
                 <div className="flex gap-2 text-[var(--ink-mute)]">
                   <button aria-label={`Editar ${s.nombre}`} disabled={guardar.isPending} onClick={() => { setEditing(s.id); setNombre(s.nombre); setImporte(String(s.acumulado)); setImporteOriginal(s.acumulado) }}><Pencil className="h-3.5 w-3.5" /></button>
+                  <button aria-label={`Archivar ${s.nombre}`} disabled={s.acumulado !== 0 || archivar.isPending} title={s.acumulado !== 0 ? 'Déjalo a 0 € antes de archivarlo' : 'Archivar sobre'} className="disabled:opacity-30" onClick={() => { void cambiarArchivo(s.id, s.nombre, true) }}><Archive className="h-3.5 w-3.5" /></button>
                   <button aria-label={`Eliminar ${s.nombre}`} disabled={s.movimientos > 0 || borrar.isPending} title={s.movimientos > 0 ? 'Reasigna sus movimientos antes de eliminarlo' : 'Eliminar sobre'} className="disabled:opacity-30" onClick={() => { void remove(s) }}><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
               </div>
@@ -97,6 +109,19 @@ export function SobresPanel({ desde, hasta }: { desde: string; hasta: string }) 
           ))}
           {sobres.data.length === 0 && <p className="text-xs text-[var(--ink-mute)]">Crea tu primer sobre y asígnalo al crear o editar movimientos.</p>}
         </div>
+      )}
+      {(archivados.data?.length ?? 0) > 0 && (
+        <details className="text-xs text-[var(--ink-mute)]">
+          <summary className="cursor-pointer">Archivados ({archivados.data?.length})</summary>
+          <ul className="mt-1 grid gap-1">
+            {archivados.data?.map(s => (
+              <li key={s.id} className="flex items-center gap-3">
+                <span className="text-[var(--ink)]">{s.nombre}</span>
+                <button disabled={archivar.isPending} onClick={() => { void cambiarArchivo(s.id, s.nombre, false) }} className="underline disabled:opacity-30">Recuperar</button>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {detalle && <SobreDetalle key={detalle.id} sobre={detalle} desde={desde} hasta={hasta} onClose={() => setDetalleId(null)} />}
     </section>
