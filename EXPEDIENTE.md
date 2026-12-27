@@ -3,6 +3,7 @@
 > Memoria única del proyecto. Si contradice al código o a producción, mandan ellos.
 
 ## En curso
+- **27-12 (Claude, con el sí de Luis) · Botón «Ensayo de pedidos»** en la app (cinco personas): enlaza a la web de ensayo, aparte y sin Holded. No toca datos ni facturas. Desaparece solo el 31-12; después se puede borrar `BotonEnsayo.tsx`. Probado en tamaño móvil con sesión simulada.
 - (nadie registrado en este expediente)
 
 ## Ficha
