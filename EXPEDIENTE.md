@@ -3,7 +3,7 @@
 > Memoria única del proyecto. Si contradice al código o a producción, mandan ellos.
 
 ## En curso
-- **27-12 (Claude, con el sí de Luis) · Botón «Ensayo de pedidos»** en la app (cinco personas): enlaza a la web de ensayo, aparte y sin Holded. No toca datos ni facturas. Desaparece solo el 31-12; después se puede borrar `BotonEnsayo.tsx`. Probado en tamaño móvil con sesión simulada.
+- **27-12 (Claude, con el sí de Luis) · Apartado «Pedidos (ensayo)»** (`/ensayo`, cinco personas): sustituye al botón que abría otra web con otra cuenta. La pantalla va dentro de la app, sin claves: la base de ensayo pregunta a esta quién ha entrado (`/auth/v1/user`) y abre su sesión. Lo apuntado va solo a la base de ensayo; ni datos reales ni Holded. Desaparece solo el 31-12; después borrar `EnsayoPage.tsx`, `BotonEnsayo.tsx` y `lib/ensayo.ts`. Probado en tamaño móvil con sesión simulada.
 - (nadie registrado en este expediente)
 
 ## Ficha
