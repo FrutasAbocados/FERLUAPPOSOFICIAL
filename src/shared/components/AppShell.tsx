@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ColaComprasBarra } from '@/modules/pedidos-wa/components/ColaComprasBarra'
 import { AvisoLegalGate } from '@/modules/trabajadores/components/AvisoLegalGate'
+import { BotonEnsayo } from '@/shared/components/BotonEnsayo'
 import {
   BarChart3,
   CalendarDays,
@@ -404,6 +405,7 @@ export function AppShell() {
         </div>
 
         {isAdmin ? <ColaComprasBarra /> : <AvisoLegalGate />}
+        <BotonEnsayo userId={profile?.id} />
 
         <div className="w-full max-w-full flex-1 overflow-y-auto overflow-x-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
           <Outlet key={location.pathname} />
