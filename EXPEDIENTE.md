@@ -3,6 +3,7 @@
 > Memoria única del proyecto. Si contradice al código o a producción, mandan ellos.
 
 ## En curso
+- **28-12 (Claude, con el sí de Luis) · Saldo de horas extra en «Vacaciones» del trabajador.** Aviso la primera vez que entra y tarjeta para volver a verlo, solo con lo suyo (horas, días y dinero). Lee el plus «Saldo horas extras AAAA: …» de `trabajadores_pluses_extra`; sin cambios de base. Los días van en el cupo de vacaciones del año siguiente. Prueba `tests/saldo-horas.test.ts`. NO COMPROBADO: con la cuenta de un trabajador real.
 - **27-12 (Claude, con el sí de Luis) · Apartado «Pedidos (ensayo)»** (`/ensayo`, cinco personas): sustituye al botón que abría otra web con otra cuenta. La pantalla va dentro de la app, sin claves: la base de ensayo pregunta a esta quién ha entrado (`/auth/v1/user`) y abre su sesión. Lo apuntado va solo a la base de ensayo; ni datos reales ni Holded. Desaparece solo el 31-12; después borrar `EnsayoPage.tsx`, `BotonEnsayo.tsx` y `lib/ensayo.ts`. Probado en tamaño móvil con sesión simulada.
 - (nadie registrado en este expediente)
 
