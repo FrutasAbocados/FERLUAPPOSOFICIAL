@@ -9,6 +9,7 @@ import { supabase } from '@/shared/lib/supabase'
 import { toast } from '@/shared/lib/toast'
 import { confirm } from '@/shared/lib/confirm'
 import { CalendarioVacaciones } from './CalendarioVacaciones'
+import { SaldoHorasExtra } from './SaldoHorasExtra'
 import type { EmpleadoPropio } from '../lib/useEmpleadoPropio'
 
 interface Resumen {
@@ -167,6 +168,8 @@ export function EmpleadoVacacionesView({ empleado }: { empleado: EmpleadoPropio 
           Consulta tus días, solicita periodos y sigue el estado de tus solicitudes.
         </p>
       </header>
+
+      <SaldoHorasExtra empleadoId={empleado.id} />
 
       {/* Resumen hero */}
       {loadingResumen ? (
