@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { MetodoCobro } from './types'
 import { supabase } from '@/shared/lib/supabase'
 
 /**
@@ -69,21 +70,37 @@ export function useDescuadresCierre() {
   })
 }
 
-export function useCuadrarDescuadre() {
+export type MotivoResuelto = 'cobrado' | 'pendiente' | 'error'
+
+export const RESUELTO_LABEL: Record<MotivoResuelto, string> = {
+  cobrado: 'Ya cobrado',
+  pendiente: 'Sigue pendiente',
+  error: 'Error del repartidor',
+}
+
+export function useResolverDescuadre() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: {
       d: DescuadreCierre
+      motivo: MotivoResuelto
       numero_factura?: string | null
       cliente_id?: string | null
+      cliente_nuevo?: string | null
+      fecha_cobro?: string | null
+      metodo_cobro?: MetodoCobro | null
       nota?: string | null
     }) => {
-      const { error } = await supabase.rpc('cobros_cierre_cuadrar', {
+      const { error } = await supabase.rpc('cobros_cierre_resolver', {
         p_jornada_id: input.d.jornada_id,
         p_contact_key: input.d.contact_key,
         p_importe: input.d.importe,
+        p_motivo: input.motivo,
         p_numero_factura: input.numero_factura ?? null,
         p_cliente_id: input.cliente_id ?? null,
+        p_cliente_nuevo: input.cliente_nuevo ?? null,
+        p_fecha_cobro: input.fecha_cobro ?? null,
+        p_metodo_cobro: input.metodo_cobro ?? null,
         p_nota: input.nota ?? null,
       })
       if (error) throw error
@@ -92,17 +109,29 @@ export function useCuadrarDescuadre() {
   })
 }
 
-export function useEnlazarClienteCobros() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (input: { contact_id: string; cliente_id: string }): Promise<number> => {
-      const { data, error } = await supabase.rpc('cobros_cliente_enlazar', {
-        p_contact_id: input.contact_id,
-        p_cliente_id: input.cliente_id,
-      })
+export type AvisoResuelto = {
+  id: string
+  fecha: string
+  repartidor: string | null
+  contact_nombre: string
+  importe: number
+  motivo: MotivoResuelto | null
+  numero_factura: string | null
+  fecha_cobro: string | null
+  metodo_cobro: string | null
+  nota: string | null
+  resuelto_at: string
+  resuelto_por: string
+}
+
+export function useAvisosResueltos(activo: boolean) {
+  return useQuery({
+    queryKey: ['cobros', 'avisos-resueltos'] as const,
+    enabled: activo,
+    queryFn: async (): Promise<AvisoResuelto[]> => {
+      const { data, error } = await supabase.rpc('cobros_cierre_resueltos', { p_limite: 50 })
       if (error) throw error
-      return Number((data as { nuevas?: number } | null)?.nuevas ?? 0)
+      return ((data ?? []) as AvisoResuelto[]).map((r) => ({ ...r, importe: Number(r.importe ?? 0) }))
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['cobros'] }),
   })
 }
