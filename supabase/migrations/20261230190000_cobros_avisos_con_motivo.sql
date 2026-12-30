@@ -131,6 +131,7 @@ begin
 
   v_contact := nullif(v_linea.contact_id, '');
   if v_doc is not null then
+    perform pg_advisory_xact_lock(hashtext('cobros_aviso:' || v_doc));
     select f.contact_id, f.fecha, f.total into v_contact, v_doc_fecha, v_doc_total from public.manager_facturas f
      where f.tipo = 'VENTA' and f.doc_number = v_doc order by f.fecha desc limit 1;
     if not found then raise exception 'factura % no encontrada en Holded', v_doc; end if;
@@ -146,6 +147,15 @@ begin
     if abs(v_doc_total - p_importe) >= 0.02 and v_nota is null then
       raise exception 'el importe no coincide con la factura %: explica por qué en la nota', v_doc;
     end if;
+    if v_nota is null and exists (select 1 from public.cobros_movimientos m where m.numero_factura = v_doc) then
+      raise exception 'la factura % ya estaba en Cobros: explica en la nota por qué es esta entrega', v_doc;
+    end if;
+  elsif v_nota is null and exists (
+    select 1 from public.manager_facturas f
+     where f.tipo = 'VENTA' and f.contact_id = v_contact and f.fecha between v_fecha - 3 and v_fecha + 3
+       and not exists (select 1 from public.cobros_cierre_cuadres c where c.numero_factura = f.doc_number)
+  ) then
+    raise exception 'hay facturas de este cliente esos días: elige una o explica en la nota por qué no';
   end if;
 
   select cliente_id into v_cli from public.cobros_cliente_enlace where contact_id = v_contact;

@@ -70,8 +70,10 @@ begin
   perform falla(format('select cobros_cierre_resolver(%L,%L,7,%L,%L,p_nota=>%L)',j2,'k1','pendiente','F1','otra vez'),'ya se usó');
   perform falla(format('select cobros_cierre_resolver(%L,%L,0,%L)',j2,'k1','pendiente'),'ya no está');
   insert into cobros_movimientos(cliente_id,numero_factura,importe,pagado,fecha_cobro,metodo_cobro,importe_cobrado) select cliente_id,'F6',7,true,'2026-12-24','Efectivo',7 from cobros_cliente_enlace where contact_id='k1';
-  perform falla(format('select cobros_cierre_resolver(%L,%L,7,%L,%L)',j2,'k1','pendiente','F6'),'ya consta cobrada');
-  perform cobros_cierre_resolver(j2,'k1',7,'cobrado','F6',null,null,'2026-12-26','Bizum');
+  perform falla(format('select cobros_cierre_resolver(%L,%L,7,%L,%L,p_nota=>%L)',j2,'k1','pendiente','F6','otra vez'),'ya consta cobrada');
+  perform falla(format('select cobros_cierre_resolver(%L,%L,7,%L,%L,p_metodo_cobro=>%L,p_fecha_cobro=>%L)',j2,'k1','cobrado','F6','Bizum','2026-12-26'),'ya estaba en Cobros');
+  perform falla(format('select cobros_cierre_resolver(%L,%L,7,%L)',j2,'k1','pendiente'),'elige una o explica');
+  perform cobros_cierre_resolver(j2,'k1',7,'cobrado','F6',null,null,'2026-12-26','Bizum','La cobró otra persona');
   assert (select fecha_cobro='2026-12-24' and metodo_cobro='Efectivo' from cobros_cierre_cuadres where numero_factura='F6'), 'manda el cobro que ya constaba';
   insert into repartos_jornada(id,fecha) values ('00000000-0000-0000-0000-000000000003','2026-12-24');
   insert into repartos_jornada_lineas(jornada_id,contact_id,contact_nombre,importe) values ('00000000-0000-0000-0000-000000000003','k1','BAR UNO',5);
