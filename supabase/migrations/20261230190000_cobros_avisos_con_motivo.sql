@@ -81,13 +81,17 @@ declare
   v_nuevo text := nullif(btrim(coalesce(p_cliente_nuevo, '')), '');
   v_hoy date := (now() at time zone 'Europe/Madrid')::date;
   v_fecha date;
+  v_volcada timestamptz;
+  v_doc_fecha date;
+  v_doc_total numeric;
+  v_pago record;
   v_linea record;
   v_contact text;
   v_cli uuid;
   v_mov uuid;
   v_enlace_nuevo boolean := false;
 begin
-  if not (public.is_admin() or public.es_gestor_cobros()) then
+  if (public.is_admin() or public.es_gestor_cobros()) is not true then
     raise exception 'sin permiso para resolver avisos de cobros';
   end if;
   if p_motivo is null or p_motivo not in ('cobrado', 'pendiente', 'error') then
@@ -95,11 +99,12 @@ begin
   end if;
 
   -- Bloquea la jornada: dos personas no pueden resolver el mismo aviso a la vez.
-  select fecha into v_fecha from public.repartos_jornada where id = p_jornada_id for update;
+  select fecha, deuda_cobros_at into v_fecha, v_volcada from public.repartos_jornada where id = p_jornada_id for update;
+  if v_volcada is null then raise exception 'ese cierre todavía no está aprobado'; end if;
   select l.contact_id, l.contact_nombre into v_linea
     from public.repartos_jornada_lineas l
    where l.jornada_id = p_jornada_id and l.forma_pago = 'deuda' and not l.cobro_anterior
-     and l.importe = p_importe
+     and l.importe = p_importe and l.importe <> 0
      and public.repartos_linea_contact_key(l.contact_id, l.contact_nombre) = p_contact_key
    limit 1;
   if not found then raise exception 'esa línea ya no está en el cierre: recarga la página'; end if;
@@ -126,11 +131,20 @@ begin
 
   v_contact := nullif(v_linea.contact_id, '');
   if v_doc is not null then
-    select f.contact_id into v_contact from public.manager_facturas f
+    select f.contact_id, f.fecha, f.total into v_contact, v_doc_fecha, v_doc_total from public.manager_facturas f
      where f.tipo = 'VENTA' and f.doc_number = v_doc order by f.fecha desc limit 1;
     if not found then raise exception 'factura % no encontrada en Holded', v_doc; end if;
     if nullif(v_linea.contact_id, '') is not null and v_contact is distinct from v_linea.contact_id then
       raise exception 'la factura % es de otro cliente', v_doc;
+    end if;
+    if v_doc_fecha not between v_fecha - 3 and v_fecha + 3 then
+      raise exception 'la factura % es del %, no de esta entrega', v_doc, to_char(v_doc_fecha, 'DD/MM/YYYY');
+    end if;
+    if exists (select 1 from public.cobros_cierre_cuadres c where c.numero_factura = v_doc) then
+      raise exception 'la factura % ya se usó en otro aviso', v_doc;
+    end if;
+    if abs(v_doc_total - p_importe) >= 0.02 and v_nota is null then
+      raise exception 'el importe no coincide con la factura %: explica por qué en la nota', v_doc;
     end if;
   end if;
 
@@ -171,13 +185,17 @@ begin
        set pagado = true, importe_cobrado = importe, fecha_cobro = p_fecha_cobro, metodo_cobro = p_metodo_cobro
      where id = v_mov and not pagado;
   end if;
+  select pagado, fecha_cobro, metodo_cobro into v_pago from public.cobros_movimientos where id = v_mov;
+  if p_motivo = 'pendiente' and v_pago.pagado then
+    raise exception 'la factura % ya consta cobrada en Cobros: elige «Ya cobrado»', v_doc;
+  end if;
 
   insert into public.cobros_cierre_cuadres
     (jornada_id, contact_key, contact_nombre, importe, accion, motivo, numero_factura, fecha_cobro, metodo_cobro, movimiento_id, nota)
   values (p_jornada_id, p_contact_key, v_linea.contact_nombre, p_importe,
           case when v_doc is null then 'cuadrado' else 'factura' end, p_motivo, v_doc,
-          case when p_motivo = 'cobrado' then p_fecha_cobro end,
-          case when p_motivo = 'cobrado' then p_metodo_cobro end, v_mov, v_nota);
+          case when p_motivo = 'cobrado' then v_pago.fecha_cobro end,
+          case when p_motivo = 'cobrado' then v_pago.metodo_cobro end, v_mov, v_nota);
 
   -- Ficha recién enlazada: el resto de su deuda con factura pasa sola, como hasta ahora.
   if v_enlace_nuevo and public.is_admin() then
@@ -208,7 +226,7 @@ returns table (id uuid, fecha date, repartidor text, contact_nombre text, import
                numero_factura text, fecha_cobro date, metodo_cobro text, nota text, resuelto_at timestamptz, resuelto_por text)
 language plpgsql stable security definer set search_path to 'public' as $$
 begin
-  if not (public.is_admin() or public.es_gestor_cobros()) then
+  if (public.is_admin() or public.es_gestor_cobros()) is not true then
     raise exception 'sin permiso para ver los avisos de cobros';
   end if;
   return query

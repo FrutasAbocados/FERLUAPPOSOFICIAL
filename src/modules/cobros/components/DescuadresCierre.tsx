@@ -87,12 +87,14 @@ function FilaDescuadre({ d }: { d: DescuadreCierre }) {
   const [error, setError] = useState<string | null>(null)
   const necesitaFicha = !d.cliente_id
   const elegida = d.candidatas.find((c) => c.doc_number === doc)
+  const difiere = !!elegida && Math.abs(elegida.total - d.importe) >= 0.02
 
   const guardar = async () => {
     if (!motivo) return
     if (motivo === 'error') {
       if (nota.trim().length < 10) return setError('Explica cuál fue el error (mínimo 10 letras).')
     } else {
+      if (difiere && !nota.trim()) return setError('Explica por qué no coincide el importe.')
       if (motivo === 'cobrado' && !metodo) return setError('Indica cómo se cobró.')
       if (motivo === 'cobrado' && !fecha) return setError('Indica qué día se cobró.')
       if (necesitaFicha && !clienteId) return setError('Elige la ficha de Cobros o crea una nueva.')
@@ -208,7 +210,7 @@ function FilaDescuadre({ d }: { d: DescuadreCierre }) {
                   </>
                 )}
               </div>
-              {elegida && Math.abs(elegida.total - d.importe) >= 0.02 && (
+              {elegida && difiere && (
                 <p className="text-xs text-[var(--amber)]">
                   En Caja pone {euros(d.importe)} y en Holded {euros(elegida.total)}: en Cobros quedará el de Holded.
                 </p>
@@ -216,7 +218,7 @@ function FilaDescuadre({ d }: { d: DescuadreCierre }) {
             </>
           )}
           <label className="block space-y-1 text-xs text-[var(--color-ink-3)]">
-            <span>{motivo === 'error' ? 'Qué error fue' : 'Nota (opcional)'}</span>
+            <span>{motivo === 'error' ? 'Qué error fue' : difiere ? 'Por qué no coincide' : 'Nota (opcional)'}</span>
             <Input value={nota} onChange={(e) => setNota(e.target.value)} className="h-9 text-xs" />
           </label>
           {error && <p role="alert" className="text-xs text-[var(--coral)]">{error}</p>}
