@@ -27,6 +27,13 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  assert pg_temp.err9(format('select pedidos_wa_nave_linea(%L)',l)) like '%ya está cerrado%', 'quitar';
  assert pg_temp.err9(format('select pedidos_wa_nave_anadir(%L,null,null,''[{"producto":"Limon","cantidad":1,"unidad":"kg"}]'')',v)) like '%ya está cerrado%', 'añadir';
  assert pg_temp.err9(format('select pedidos_wa_nave_anadir(null,%L,%L,''[{"producto":"Limon","cantidad":1,"unidad":"kg"}]'')',c,h-1)) like '%hoy o mañana%', 'venta de ayer';
+ -- Escribiendo en las tablas, sin las funciones.
+ assert pg_temp.err9(format('update pedidos_wa_lineas set cantidad=1 where id=%L',l)) like '%ya está cerrado%', 'línea';
+ assert pg_temp.err9(format('delete from pedidos_wa_lineas where id=%L',l)) like '%ya está cerrado%', 'borrar línea';
+ assert pg_temp.err9(format('insert into pedidos_wa_lineas(pedido_id,orden,producto_normalizado,producto_raw,cantidad,unidad) values (%L,9,''x'',''x'',1,''kg'')',v)) like '%ya está cerrado%', 'línea nueva';
+ assert pg_temp.err9(format('update pedidos_wa set fecha=fecha+1 where id=%L',v)) like '%solo lo cambia administración%', 'cambiar el día no lo reabre';
+ assert pg_temp.err9(format('update pedidos_wa set estado=''cancelado'' where id=%L',v)) like '%ya está cerrado%', 'anular';
+ assert pg_temp.err9(format('update pedidos_wa set estado=''confirmado'' where id=%L',m)) is null, 'mañana sí';
  assert (select (x->>'cerrado')::boolean from jsonb_array_elements(pedidos_wa_nave_listar(h)) x where x->>'id'=v::text), 'la lista lo dice';
  assert not (select (x->>'cerrado')::boolean from jsonb_array_elements(pedidos_wa_nave_listar(h+1)) x where x->>'id'=m::text), 'mañana, abierto';
  perform set_config('test.uid','00000000-0000-0000-0000-00000000000a',true);
