@@ -57,6 +57,8 @@ export type NavePedido = {
   documento: string | null
   /** Sin papel, o con uno de hoy que aún se puede rehacer: deja cambiar y quitar productos. */
   abierto?: boolean
+  /** Quien lo lleva ya envió su cierre, o ha pasado el día: el equipo solo lo mira y lo imprime. */
+  cerrado?: boolean
   /** Motivo por el que administración decidió que va sin factura. */
   sin_factura?: MotivoSinFactura | null
   tipo_holded: string | null

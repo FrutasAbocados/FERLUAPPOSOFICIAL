@@ -192,7 +192,8 @@ function Kpi({ label, value, tone = 'normal' }: { label: string; value: string; 
 }
 
 export function FacturacionPage() {
-  const emisionPropia = useEmisionPropiaActiva().data === true
+  const emision = useEmisionPropiaActiva()
+  const emisionPropia = emision.data === true
   const [mostrarRetirada, setMostrarRetirada] = useState(false)
 
   return (
@@ -210,7 +211,7 @@ export function FacturacionPage() {
       />
 
       <div className="ao-page max-w-[1600px] space-y-3 py-4 md:py-6">
-        {emisionPropia ? <><DocumentosPropios /><VerifactuPanel /></> : <BandejaSombra />}
+        {emisionPropia ? <><DocumentosPropios /><VerifactuPanel /></> : !emision.isPending && <BandejaSombra />}
       </div>
 
       {mostrarRetirada && <RetiradaModal onClose={() => setMostrarRetirada(false)} />}

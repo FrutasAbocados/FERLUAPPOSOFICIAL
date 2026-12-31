@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { format } from 'date-fns'
+import { addDays, format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import {
   AlertCircle,
@@ -87,7 +87,7 @@ export function ListaPedidosHoy() {
   // Con la facturación propia no hay borradores en ningún sitio: confirmado, sale en la ruta y se pesa.
   const propia = useEmisionPropiaActiva().data === true
 
-  const titulo = format(getBusinessDate(), "EEEE d 'de' MMMM", { locale: es })
+  const titulo = `Reparto del ${format(addDays(getBusinessDate(), 1), "EEEE d 'de' MMMM", { locale: es })}`
 
   const lista = useMemo(() => pedidos ?? [], [pedidos])
   const idsList = useMemo(() => lista.map(p => p.id), [lista])
@@ -396,7 +396,7 @@ function PedidoCard({ pedido, log }: { pedido: Pedido; log: HoldedLastLog | null
               disabled={actualizar.isPending || confirmar.isPending}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              {ESTADO_LABEL[siguiente]}
+              {siguiente === 'confirmado' ? 'Confirmar' : ESTADO_LABEL[siguiente]}
             </Button>
           )}
           {propia ? null : yaSubido ? (

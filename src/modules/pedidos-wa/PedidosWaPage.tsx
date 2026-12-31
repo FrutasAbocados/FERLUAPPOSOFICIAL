@@ -2,7 +2,9 @@ import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageTopbar } from '@/shared/components/PageTopbar'
 import { ClipboardList, Coins, FileText, MessageSquareText, MoreHorizontal, Package, Repeat, ShoppingCart, Truck, Users, Weight, Zap, type LucideIcon } from 'lucide-react'
-import { cn } from '@/shared/lib/utils'
+import { addDays, format } from 'date-fns'
+import { es } from 'date-fns/locale'
+import { cn, getBusinessDate } from '@/shared/lib/utils'
 import { useEmisionPropiaActiva } from './lib/nave'
 
 const WhatsappAuto = lazy(() => import('./components/WhatsappAuto').then(m => ({ default: m.WhatsappAuto })))
@@ -58,7 +60,7 @@ export function PedidosWaPage() {
       <PageTopbar
         breadcrumb="OPERACIONES · PEDIDOS"
         title="Pedidos"
-        subtitle="Del mensaje del cliente a la hoja de ruta"
+        subtitle={`Lo que metas ahora se reparte el ${format(addDays(getBusinessDate(), 1), "EEEE d 'de' MMMM", { locale: es })}`}
       />
 
       <nav className="border-b border-[var(--line)] px-4 py-3 sm:px-9" aria-label="Pedidos">
