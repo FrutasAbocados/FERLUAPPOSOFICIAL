@@ -2,10 +2,11 @@
 reset test.uid;
 begin;
 create function pg_temp.err9(q text) returns text language plpgsql as $$ begin execute q; return null; exception when others then return sqlerrm; end $$;
-do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at time zone 'Europe/Madrid')::date; v uuid; m uuid; w uuid; l uuid; e uuid; otro uuid; g text; begin
+do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at time zone 'Europe/Madrid')::date; v uuid; m uuid; w uuid; l uuid; e uuid; otro uuid; x_anulado uuid; g text; begin
  delete from repartos_jornada where fecha>=h-1;
  insert into pedidos_wa(fecha,estado,cliente_id) values (h-1,'confirmado',c) returning id into v;
  insert into pedidos_wa_lineas(pedido_id,orden,producto_normalizado,producto_raw,cantidad,unidad,precio,iva) values (v,1,'Tomate','tom',10,'kg',2,4) returning id into l;
+ insert into pedidos_wa(fecha,estado,cliente_id,repartidor_empleado_id) select h-1,'cancelado',c,id from empleados where activo order by id limit 1 returning id into x_anulado;
  insert into pedidos_wa(fecha,estado,cliente_id) values (h,'confirmado',c) returning id into m;
  insert into pedidos_wa(fecha,estado,cliente_id) values (h-2,'confirmado',c) returning id into w;
  select empleado_id into e from pedidos_wa_ruta_del_dia(h) where pedido_id=v;
@@ -19,6 +20,7 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  insert into repartos_jornada(fecha,empleado_id) values (h,e);
  assert pedidos_wa_nave_en_ventana(v), 'un cierre sin enviar no lo cierra';
  update repartos_jornada set enviado_at=now() where fecha=h and empleado_id=e;
+ update pedidos_wa set repartidor_empleado_id=e where id=x_anulado;
  assert not pedidos_wa_nave_en_ventana(v) and pedidos_wa_nave_en_ventana(m), 'enviado: hoy cerrado, mañana no';
  perform set_config('test.uid','00000000-0000-0000-0000-00000000000b',true);
  assert not (select is_admin()), 'es trabajador';
@@ -34,6 +36,8 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  assert pg_temp.err9(format('update pedidos_wa set fecha=fecha+1 where id=%L',v)) like '%solo lo cambia administración%', 'cambiar el día no lo reabre';
  assert pg_temp.err9(format('update pedidos_wa set estado=''cancelado'' where id=%L',v)) like '%ya está cerrado%', 'anular';
  assert pg_temp.err9(format('update pedidos_wa set estado=''confirmado'' where id=%L',m)) is null, 'mañana sí';
+ assert pg_temp.err9(format('update pedidos_wa set estado=''confirmado'' where id=%L',x_anulado)) like '%ya está cerrado%', 'reactivar uno anulado';
+ assert pg_temp.err9(format('insert into pedidos_wa(fecha,estado,cliente_id,repartidor_empleado_id) values (%L,''confirmado'',%L,%L)',h-1,c,e)) is not null, 'uno nuevo en ruta cerrada';
  assert (select (x->>'cerrado')::boolean from jsonb_array_elements(pedidos_wa_nave_listar(h)) x where x->>'id'=v::text), 'la lista lo dice';
  assert not (select (x->>'cerrado')::boolean from jsonb_array_elements(pedidos_wa_nave_listar(h+1)) x where x->>'id'=m::text), 'mañana, abierto';
  perform set_config('test.uid','00000000-0000-0000-0000-00000000000a',true);
