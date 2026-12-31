@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { pdfHojaRuta } from '../src/modules/pedidos-wa/lib/exportacion/hojaRutaPdf.ts'
-import { diaInicial, leerHora, lineaRuta, rutasPorPersona, sumarDias } from '../src/modules/pedidos-wa/lib/hojaRuta.ts'
+import { diaInicial, diaPesar, leerHora, lineaRuta, rutasPorPersona, sumarDias } from '../src/modules/pedidos-wa/lib/hojaRuta.ts'
 
 const pedido = (id: string, quien: string | null, mio = false, n = 2) => ({
   id, cliente: `Bar ${id}`, repartidor: quien, repartidor_id: quien, mio, horario: '9:35', notas: null, faltas: null,
@@ -22,6 +22,11 @@ test('de mañana sale hoy y desde las tres, mañana; el cambio de año no falla'
   assert.equal(diaInicial(new Date('2027-01-02T13:59:00Z')), 0)
   assert.equal(diaInicial(new Date('2027-01-02T14:00:00Z')), 1)
   assert.equal(diaInicial(new Date('2027-01-01T23:30:00Z')), 0)
+  // «Pesar»: desde las 20:00, lo de mañana; pasada la medianoche, ese día ya es hoy.
+  assert.equal(diaPesar(new Date('2026-12-31T18:59:00Z')), 0)
+  assert.equal(diaPesar(new Date('2026-12-31T19:00:00Z')), 1)
+  assert.equal(diaPesar(new Date('2026-12-31T22:59:00Z')), 1)
+  assert.equal(diaPesar(new Date('2026-12-31T23:30:00Z')), 0)
   assert.equal(sumarDias('2026-12-31', 1), '2027-01-01')
   assert.equal(sumarDias('2027-03-27', 1), '2027-03-28')
 })

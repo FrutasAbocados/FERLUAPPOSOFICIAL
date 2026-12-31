@@ -64,7 +64,7 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  insert into pedidos_wa_lineas(pedido_id,orden,producto_normalizado,producto_raw,cantidad,unidad) values (w,1,'Limon','limon',1,'kg') returning id into l;
  assert pg_temp.err7(format('select pedidos_wa_nave_linea(%L,''Kiwi'')',l)) like '%sin permiso%';
  perform set_config('test.uid','00000000-0000-0000-0000-00000000000b',false);
- assert pg_temp.err7(format('select pedidos_wa_nave_linea(%L,''Kiwi'')',l)) like '%hoy o mañana%';
+ assert pg_temp.err7(format('select pedidos_wa_nave_linea(%L,''Kiwi'')',l)) like '%ya está cerrado%';
 end $$;
 reset test.uid;
 -- Kilo o unidad: por el nombre de la factura o por cómo se vende, no por cómo se pidió.

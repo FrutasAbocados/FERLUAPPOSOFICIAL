@@ -20,5 +20,5 @@ export function useResumenRuta() {
   const dia = diaInicial(new Date())
   const { rutas, cargando, error } = useRutas(sumarDias(hoyMadrid(), dia))
   const mias = rutas.find((r) => r.mia)?.paradas ?? []
-  return { cargando, error, cuando: dia ? 'Mañana' : 'Hoy', paradas: mias.length, primera: mias[0]?.horario ?? null, faltan: mias.filter((p) => !p.aparte && !preparado(p)).length }
+  return { cargando, error, cuando: dia ? 'Mañana' : 'Hoy', paradas: mias.length, primera: mias[0]?.horario ?? null, faltan: mias.filter((p) => !p.aparte && !p.cerrado && !preparado(p)).length }
 }

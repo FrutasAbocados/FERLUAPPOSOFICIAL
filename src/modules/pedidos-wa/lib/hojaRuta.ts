@@ -46,6 +46,11 @@ export function diaInicial(ahora: Date): 0 | 1 {
   return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(ahora)) >= 15 ? 1 : 0
 }
 
+/** Desde las 20:00 lo que se mete ya es del reparto del día siguiente; pasada la medianoche, ese día ya es hoy. */
+export function diaPesar(ahora: Date): 0 | 1 {
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(ahora)) >= 20 ? 1 : 0
+}
+
 /** AAAA-MM-DD más unos días, sin depender del huso del móvil. */
 export function sumarDias(fecha: string, dias: number): string {
   const d = new Date(`${fecha}T12:00:00Z`)

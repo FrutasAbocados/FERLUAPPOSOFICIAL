@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CheckCircle2, ChevronDown, Loader2, Pencil, Plus, Printer, Scale, Trash2, TriangleAlert, X } from 'lucide-react'
+import { CheckCircle2, ChevronDown, Loader2, Lock, Pencil, Plus, Printer, Scale, Trash2, TriangleAlert, X } from 'lucide-react'
 import { MOTIVOS_SIN_FACTURA, useMarcarSinFactura, type MotivoSinFactura } from '@/modules/facturacion/lib/documentos-queries'
 import { AnadirVenta, Buscador } from './AnadirVenta'
 import { InventarioNave } from './InventarioNave'
@@ -28,6 +28,7 @@ import {
   type NaveLinea,
   type NavePedido,
 } from '../lib/nave'
+import { diaPesar, sumarDias } from '../lib/hojaRuta'
 
 /** Vacío cuando se pide por piezas o cajas y se cobra por kilo: obliga a pesar. */
 const inicial = (l: NaveLinea) => String(l.servido ?? l.sugerida ?? '').replace('.', ',')
@@ -57,7 +58,7 @@ export function NaveView() {
   // Desde la hoja de ruta se llega con el pedido ya elegido.
   const [params] = useSearchParams()
   const pedidoInicial = params.get('pedido')
-  const [fecha, setFecha] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(params.get('dia') ?? '') ? params.get('dia')! : hoyMadrid()))
+  const [fecha, setFecha] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(params.get('dia') ?? '') ? params.get('dia')! : sumarDias(hoyMadrid(), diaPesar(new Date()))))
   const [pestana, setPestana] = useState<'hacer' | 'hechos'>(params.get('hecho') ? 'hechos' : 'hacer')
   const [abierto, setAbierto] = useState<string | null>(pedidoInicial)
   const [ultimo, setUltimo] = useState<string | null>(null)
@@ -65,7 +66,7 @@ export function NaveView() {
   const query = useNave(fecha)
   const pedidos = useMemo(() => query.data ?? [], [query.data])
   // Al corregir en Hechos, el pedido no salta de pestaña aunque le falte algo por pesar.
-  const terminados = pedidos.filter((p) => completo(p) || (pestana === 'hechos' && p.id === abierto))
+  const terminados = pedidos.filter((p) => completo(p) || (p.cerrado && !esAdmin) || (pestana === 'hechos' && p.id === abierto))
   const recien = pestana === 'hacer' ? terminados.find((p) => p.id === ultimo) : undefined
   const pendientes = pedidos.filter((p) => !terminados.includes(p))
   const porHacer = pendientes.filter((p) => !p.aparte)
@@ -216,13 +217,16 @@ function PedidoNave({
 }) {
   const [corrigiendo, setCorrigiendo] = useState(false)
   const completado = completo(pedido)
+  const bloqueado = !!pedido.cerrado && !esAdmin
   return (
     <div className={`border-t border-[var(--line)] ${abierto ? 'bg-[var(--surface)]' : ''}`}>
       <button type="button" aria-expanded={abierto} onClick={onToggle} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left">
         <span className="w-10 shrink-0 text-xs tabular-nums text-[var(--ink-mute)]">{pedido.horario}</span>
         <span className={`min-w-0 flex-1 text-sm text-[var(--ink)] ${abierto ? 'font-semibold' : 'truncate'}`}>{pedido.cliente}</span>
         {!abierto && (pedido.notas || pedido.faltas) && <TriangleAlert className="h-4 w-4 shrink-0 text-[var(--amber)]" aria-label="Tiene un aviso" />}
-        {completado ? (
+        {bloqueado && !completado ? (
+          <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-mute)]"><Lock className="h-3.5 w-3.5" /> Cerrado</span>
+        ) : completado ? (
           <span className="flex flex-col items-end">
             <span className="inline-flex items-center gap-1 text-xs tabular-nums text-[var(--mint)]">
               <CheckCircle2 className="h-4 w-4" /> {pedido.total !== null ? euros(pedido.total) : 'Pesado'}
@@ -248,8 +252,8 @@ function PedidoNave({
           <AvisoPedido key={pedido.notas ?? ''} pedido={pedido} fecha={fecha} />
         </div>
       )}
-      {abierto && (completado && !corrigiendo
-        ? <PedidoCompletado pedido={pedido} onCorregir={() => setCorrigiendo(true)} />
+      {abierto && (bloqueado || (completado && !corrigiendo)
+        ? <PedidoCompletado pedido={pedido} onCorregir={bloqueado ? undefined : () => setCorrigiendo(true)} />
         : <FormularioPeso pedido={pedido} fecha={fecha} esAdmin={esAdmin} onHecho={() => { setCorrigiendo(false); onConfirmado() }} onCancelar={corrigiendo && completado ? () => setCorrigiendo(false) : undefined} />)}
     </div>
   )
@@ -306,7 +310,7 @@ function BotonImprimir({ ids, texto = 'Imprimir' }: { ids: string[]; texto?: str
   )
 }
 
-function PedidoCompletado({ pedido, onCorregir }: { pedido: NavePedido; onCorregir: () => void }) {
+function PedidoCompletado({ pedido, onCorregir }: { pedido: NavePedido; onCorregir?: () => void }) {
   return (
     <div className="space-y-2 border-t border-[var(--line)] px-3 py-2">
       <ul className="text-sm text-[var(--ink-dim)]">
@@ -318,10 +322,12 @@ function PedidoCompletado({ pedido, onCorregir }: { pedido: NavePedido; onCorreg
         ))}
       </ul>
       <div className="flex items-center justify-end gap-2">
-        <button type="button" onClick={onCorregir} className="h-12 rounded-md border border-[var(--line)] px-3 text-sm text-[var(--ink)]">
-          Corregir
-        </button>
-        <BotonImprimir key={pedido.veces} ids={[pedido.id]} />
+        {onCorregir ? (
+          <button type="button" onClick={onCorregir} className="h-12 rounded-md border border-[var(--line)] px-3 text-sm text-[var(--ink)]">
+            Corregir
+          </button>
+        ) : <span className="mr-auto inline-flex items-center gap-1.5 text-xs text-[var(--ink-mute)]"><Lock className="h-3.5 w-3.5 shrink-0" /> Reparto cerrado. Lo corrige administración.</span>}
+        {completo(pedido) && <BotonImprimir key={pedido.veces} ids={[pedido.id]} />}
       </div>
     </div>
   )

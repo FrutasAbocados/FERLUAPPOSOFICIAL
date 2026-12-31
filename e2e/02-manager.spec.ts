@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { loginAdmin } from './auth'
 
 test.describe('02 · Manager', () => {
-  test('el resumen, el listado y la bandeja de facturación responden', async ({ page }) => {
+  test('el resumen, el listado y facturación responden', async ({ page }) => {
     await loginAdmin(page)
 
     const waitForRpc = (name: string) => page.waitForResponse((response) =>
@@ -24,12 +24,12 @@ test.describe('02 · Manager', () => {
     expect(facturas.ok()).toBe(true)
     expect(Array.isArray(await facturas.json())).toBe(true)
 
-    const [bandeja] = await Promise.all([
-      waitForRpc('facturacion_bandeja'),
+    // Con la emisión propia encendida sale el registro firmado; apagada, la bandeja en sombra.
+    const [facturacion] = await Promise.all([
+      Promise.race([waitForRpc('verifactu_estado'), waitForRpc('facturacion_bandeja')]),
       page.goto('/facturacion'),
     ])
-    expect(bandeja.ok()).toBe(true)
-    expect(Array.isArray(await bandeja.json())).toBe(true)
+    expect(facturacion.ok()).toBe(true)
     await expect(page.getByRole('heading', { name: /^Facturación$/ })).toBeVisible()
   })
 

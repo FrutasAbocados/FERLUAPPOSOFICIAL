@@ -1,8 +1,10 @@
 import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageTopbar } from '@/shared/components/PageTopbar'
-import { ClipboardList, Coins, FileText, MessageSquareText, MoreHorizontal, Package, Repeat, ShoppingCart, Truck, Users, Weight, Zap, type LucideIcon } from 'lucide-react'
-import { cn } from '@/shared/lib/utils'
+import { ClipboardList, Coins, FileText, MessageSquareText, MoreHorizontal, Package, ShoppingCart, Truck, Users, Weight, Zap, type LucideIcon } from 'lucide-react'
+import { addDays, format } from 'date-fns'
+import { es } from 'date-fns/locale'
+import { cn, getBusinessDate } from '@/shared/lib/utils'
 import { useEmisionPropiaActiva } from './lib/nave'
 
 const WhatsappAuto = lazy(() => import('./components/WhatsappAuto').then(m => ({ default: m.WhatsappAuto })))
@@ -15,11 +17,10 @@ const HojaRutaDia = lazy(() => import('./components/HojaRutaDia').then(m => ({ d
 const ListaClientes = lazy(() => import('./components/ListaClientes').then(m => ({ default: m.ListaClientes })))
 const ListaPedidosHoy = lazy(() => import('./components/ListaPedidosHoy').then(m => ({ default: m.ListaPedidosHoy })))
 const Productos = lazy(() => import('./components/Productos').then(m => ({ default: m.Productos })))
-const Recurrentes = lazy(() => import('./components/Recurrentes').then(m => ({ default: m.Recurrentes })))
 
 const NaveView = lazy(() => import('./components/NaveView').then(m => ({ default: m.NaveView })))
 
-type Tab = 'pesar' | 'wa-auto' | 'captura' | 'hoy' | 'compra' | 'compras-prov' | 'mapeo-costes' | 'ruta' | 'clientes' | 'productos' | 'recurrentes'
+type Tab = 'pesar' | 'wa-auto' | 'captura' | 'hoy' | 'compra' | 'compras-prov' | 'mapeo-costes' | 'ruta' | 'clientes' | 'productos'
 
 type Entrada = [Tab, string, LucideIcon]
 /** Lo de cada día, en el orden en que se hace. */
@@ -33,7 +34,6 @@ const DIARIO: Entrada[] = [
 const PESAR: Entrada = ['pesar', 'Pesar', Weight]
 const MAS: Entrada[] = [
   ['compras-prov', 'Facturas de compra', FileText],
-  ['recurrentes', 'Pedidos fijos', Repeat],
   ['clientes', 'Clientes', Users],
   ['productos', 'Productos', Package],
   ['mapeo-costes', 'Costes por producto', Coins],
@@ -58,7 +58,7 @@ export function PedidosWaPage() {
       <PageTopbar
         breadcrumb="OPERACIONES · PEDIDOS"
         title="Pedidos"
-        subtitle="Del mensaje del cliente a la hoja de ruta"
+        subtitle={`Lo que metas ahora se reparte el ${format(addDays(getBusinessDate(), 1), "EEEE d 'de' MMMM", { locale: es })}`}
       />
 
       <nav className="border-b border-[var(--line)] px-4 py-3 sm:px-9" aria-label="Pedidos">
@@ -88,7 +88,6 @@ export function PedidosWaPage() {
           {tab === 'pesar'        && <NaveView />}
           {tab === 'clientes'     && <ListaClientes />}
           {tab === 'productos'    && <Productos />}
-          {tab === 'recurrentes'  && <Recurrentes />}
         </Suspense>
         </div>
       </div>
