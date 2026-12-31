@@ -25,18 +25,17 @@ export function MapeoCostes() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-base font-semibold text-[var(--color-ink)]">Mapeo de costes</h2>
+        <h2 className="text-base font-semibold text-[var(--color-ink)]">Costes por producto</h2>
         <p className="mt-0.5 text-[11px] text-[var(--color-ink-3)]">
-          Las facturas de proveedor entran sin producto enlazado. Vincula cada compra a un
-          producto + factor de unidad (caja de 4 kg → 4, caja de 12 piezas → 12). El coste real
-          alimenta el margen en cuanto guardas.
+          Di a qué producto corresponde cada compra y cuánto trae (caja de 4 kg: 4; caja de 12
+          piezas: 12). El margen se corrige al guardar.
         </p>
       </div>
 
       {/* Sin mapear */}
       <section className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)]">
         <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink-2)]">
-          Compras sin mapear
+          Compras sin enlazar
           {(sinMapear.data?.length ?? 0) > 0 && (
             <span className="rounded-full bg-[var(--color-warn-bg,oklch(28%_.08_72_/_0.42))] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[var(--color-primary)]">
               {sinMapear.data!.length}
@@ -50,7 +49,7 @@ export function MapeoCostes() {
             <ErrorBox msg={(sinMapear.error as Error).message} />
           ) : (sinMapear.data?.length ?? 0) === 0 ? (
             <p className="text-xs italic text-[var(--color-ink-3)]">
-              ✓ Todas las compras de los últimos 30 días están mapeadas.
+              ✓ Todas las compras de los últimos 30 días están enlazadas.
             </p>
           ) : (
             <ul className="space-y-2">
@@ -65,7 +64,7 @@ export function MapeoCostes() {
       {/* Mapeados */}
       <section className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)]">
         <div className="border-b border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink-2)]">
-          Mapeados ({mapeados.data?.length ?? 0})
+          Enlazadas ({mapeados.data?.length ?? 0})
         </div>
         <div className="p-3">
           {mapeados.isLoading ? (
@@ -73,7 +72,7 @@ export function MapeoCostes() {
           ) : mapeados.error ? (
             <ErrorBox msg={(mapeados.error as Error).message} />
           ) : (mapeados.data?.length ?? 0) === 0 ? (
-            <p className="text-xs italic text-[var(--color-ink-3)]">Nada mapeado todavía.</p>
+            <p className="text-xs italic text-[var(--color-ink-3)]">Nada enlazado todavía.</p>
           ) : (
             <ul className="divide-y divide-[var(--color-border)]">
               {mapeados.data!.map(m => (

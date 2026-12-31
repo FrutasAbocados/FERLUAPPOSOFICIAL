@@ -192,15 +192,41 @@ function Kpi({ label, value, tone = 'normal' }: { label: string; value: string; 
 }
 
 export function FacturacionPage() {
-  const query = useFacturacionBandeja()
   const emisionPropia = useEmisionPropiaActiva().data === true
+  const [mostrarRetirada, setMostrarRetirada] = useState(false)
+
+  return (
+    <div>
+      <PageTopbar
+        breadcrumb="OPERACIONES · FACTURACIÓN"
+        title="Facturación"
+        subtitle={emisionPropia ? 'Facturas y albaranes: buscarlos, corregirlos y volver a imprimirlos' : 'Borradores en sombra, revisión fiscal y contraste con Holded'}
+        actions={(
+          <Button variant="outline" size="sm" onClick={() => setMostrarRetirada(true)}>
+            <Link2 className="h-3.5 w-3.5" />
+            Retirar un lote
+          </Button>
+        )}
+      />
+
+      <div className="ao-page max-w-[1600px] space-y-3 py-4 md:py-6">
+        {emisionPropia ? <><DocumentosPropios /><VerifactuPanel /></> : <BandejaSombra />}
+      </div>
+
+      {mostrarRetirada && <RetiradaModal onClose={() => setMostrarRetirada(false)} />}
+    </div>
+  )
+}
+
+/** Los borradores de prueba que se comparan con Holded. Con la facturación propia encendida ya no hacen falta. */
+function BandejaSombra() {
+  const query = useFacturacionBandeja()
   const [search, setSearch] = useState('')
   const [estado, setEstado] = useState<EstadoFiltro>('todos')
   const [tipo, setTipo] = useState<TipoFiltro>('todos')
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [mostrarRetirada, setMostrarRetirada] = useState(false)
 
   const rows = useMemo(() => {
     const needle = normalizar(search)
@@ -234,35 +260,20 @@ export function FacturacionPage() {
   const selected = (query.data ?? []).find((row) => row.borrador_id === selectedId) ?? null
 
   return (
-    <div>
-      <PageTopbar
-        breadcrumb="OPERACIONES · FACTURACIÓN PROPIA"
-        title="Facturación"
-        subtitle={emisionPropia ? 'Facturas, albaranes y correcciones emitidas por AbocadosOS' : 'Borradores en sombra, revisión fiscal y contraste con Holded'}
-        actions={(
-          <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" onClick={() => setMostrarRetirada(true)}>
-              <Link2 className="h-3.5 w-3.5" />
-              Retirada por lote
-            </Button>
-            <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
-              <RefreshCw className={cn('h-3.5 w-3.5', query.isFetching && 'animate-spin')} />
-              Actualizar
-            </Button>
-          </div>
-        )}
-      />
-
-      <div className="ao-page max-w-[1600px] space-y-3 py-4 md:py-6">
-        {emisionPropia ? <DocumentosPropios /> : <div className="flex items-start gap-2 rounded-[var(--radius)] border border-[var(--amber)]/35 bg-[var(--amber)]/10 px-3 py-2 text-xs text-[var(--ink-dim)]">
-          <FileClock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--amber)]" />
-          <div>
-            <strong className="text-[var(--amber)]">MODO SOMBRA.</strong>{' '}
+    <>
+        <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-[var(--amber)]/35 bg-[var(--amber)]/10 px-3 py-2 text-xs text-[var(--ink-dim)]">
+          <FileClock className="h-4 w-4 shrink-0 text-[var(--amber)]" />
+          <div className="min-w-0 flex-1">
+            <strong className="text-[var(--amber)]">Modo sombra.</strong>{' '}
             Aquí no se emite ni se reserva numeración fiscal. Holded sigue siendo el documento activo mientras validamos cantidades, precios e impuestos.
           </div>
-        </div>}
+          <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
+            <RefreshCw className={cn('h-3.5 w-3.5', query.isFetching && 'animate-spin')} />
+            Actualizar
+          </Button>
+        </div>
 
-        {emisionPropia ? <VerifactuPanel /> : <VerifactuPruebas />}
+        <VerifactuPruebas />
 
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-8">
           <Kpi label="Documentos" value={String(kpis.total)} />
@@ -360,11 +371,9 @@ export function FacturacionPage() {
             </div>
           )}
         </div>
-      </div>
 
       {selected && <BorradorModal row={selected} onClose={() => setSelectedId(null)} />}
-      {mostrarRetirada && <RetiradaModal onClose={() => setMostrarRetirada(false)} />}
-    </div>
+    </>
   )
 }
 

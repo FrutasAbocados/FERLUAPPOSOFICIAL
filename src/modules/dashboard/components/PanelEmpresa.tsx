@@ -1,3 +1,4 @@
+import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
 import { useMemo } from 'react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -115,7 +116,9 @@ export function PanelEmpresa({
   const media7d = serie?.length ? serie.reduce((s, p) => s + Number(p.ventas ?? 0), 0) / serie.length : null
   const trendV  = media7d && media7d > 0 && kpi ? ((kpi.ventas_hoy - media7d) / media7d) * 100 : null
 
-  const syncOk = kpi?.ultimo_sync_ok && (kpi.minutos_desde_sync ?? 999) < 70
+  // Con la facturación propia las ventas entran al emitirlas: no dependen de ninguna sincronización.
+  const propia = useEmisionPropiaActiva().data === true
+  const syncOk = propia || kpi?.ultimo_sync_ok && (kpi.minutos_desde_sync ?? 999) < 70
   const dow    = format(new Date(), 'EEE', { locale: es }).toUpperCase()
   const fecha  = format(new Date(), 'd MMM', { locale: es }).toUpperCase()
   const hora   = format(new Date(), 'HH:mm')
@@ -144,7 +147,7 @@ export function PanelEmpresa({
             style={{ background: syncOk ? MINT : AMBER, boxShadow: `0 0 6px ${syncOk ? MINT : AMBER}` }}
           />
           <span className="mono text-[9px] uppercase tracking-[0.2em] text-[var(--ink-mute)]">
-            {kpi ? (syncOk ? `sync ${kpi.minutos_desde_sync}m` : 'sync falló') : '—'}
+            {propia ? 'al momento' : kpi ? (syncOk ? `sync ${kpi.minutos_desde_sync}m` : 'sync falló') : '—'}
           </span>
         </div>
       </div>
@@ -217,7 +220,7 @@ export function PanelEmpresa({
 
       {/* ── D: COMPRAS + DOCS (subdividida en 2 col) ── */}
       <div
-        className="grid grid-cols-2 divide-x"
+        className="grid grid-cols-2 divide-x divide-[var(--line)]"
         style={{ background: 'rgba(9,14,12,.97)', borderColor: 'rgba(140,200,170,0.10)' }}
       >
         <div className="flex flex-col justify-between p-4">
@@ -246,7 +249,7 @@ export function PanelEmpresa({
               {kpi ? String(kpi.docs_hoy) : '—'}
             </div>
           )}
-          <p className="mono text-[9px] text-[var(--ink-mute)]">sync</p>
+          <p className="mono text-[9px] text-[var(--ink-mute)]">emitidos</p>
         </div>
       </div>
 

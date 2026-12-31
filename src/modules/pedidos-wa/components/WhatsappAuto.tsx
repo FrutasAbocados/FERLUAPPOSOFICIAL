@@ -106,7 +106,7 @@ export function WhatsappAuto() {
 
   const onPasarProcesados = async () => {
     if (filasPendientesHoy.length === 0) {
-      toast({ title: 'Sin pedidos pendientes', description: 'No hay filas listas para pasar a Hoy.', variant: 'error' })
+      toast({ title: 'Sin pedidos pendientes', description: 'No hay filas listas para pasar a pedidos.', variant: 'error' })
       return
     }
     setPasandoProcesados(true)
@@ -146,12 +146,9 @@ export function WhatsappAuto() {
           <div className="flex items-center gap-2">
             <Bot className="h-5 w-5 text-[var(--mint)]" />
             <h2 className="text-lg font-medium tracking-[-0.01em] text-[var(--ink)]">
-              WhatsApp automatico
+              Pedidos por WhatsApp
             </h2>
           </div>
-          <p className="mono mt-1 text-[10px] uppercase tracking-[0.14em] text-[var(--ink-mute)]">
-            {stats.mensajes} mensajes · {stats.filas} filas · {stats.revisar} revisar · {stats.telefonos} telefonos
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -163,29 +160,28 @@ export function WhatsappAuto() {
           />
           <Button size="sm" variant="secondary" onClick={onProcesar} disabled={procesar.isPending}>
             {procesar.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-            Procesar IA
+            Leer mensajes
           </Button>
           <Button
             size="sm"
-            variant="secondary"
             onClick={() => void onPasarProcesados()}
             disabled={pasandoProcesados || filasPendientesHoy.length === 0}
           >
             {pasandoProcesados ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />}
-            Pasar pedidos procesados
+            Pasar a pedidos
           </Button>
           <Button size="sm" variant="outline" onClick={() => void copyRows(false)} disabled={filasOrdenadas.length === 0}>
             <Clipboard className="h-3.5 w-3.5" />
             Copiar filas
           </Button>
-          <Button size="sm" onClick={() => void copyRows(true)} disabled={filasOrdenadas.length === 0}>
+          <Button size="sm" variant="outline" onClick={() => void copyRows(true)} disabled={filasOrdenadas.length === 0}>
             <Clipboard className="h-3.5 w-3.5" />
             Copiar tabla
           </Button>
         </div>
       </header>
 
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-4 gap-2 md:gap-3">
         <StatCard label="Listos" value={stats.listos} tone="mint" />
         <StatCard label="Revisar" value={stats.revisar} tone="amber" />
         <StatCard label="Sin cliente" value={stats.sinCliente} tone="coral" />
@@ -203,11 +199,9 @@ export function WhatsappAuto() {
         />
       )}
 
-      <TelefonosPanel clientes={clientes.filter(c => c.activo)} telefonos={telefonos} />
-
       <section className="ao-card p-0">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-3 py-2">
-          <div className="label-caps">Formato pegable</div>
+          <div className="label-caps">Lo que se ha leído</div>
           <div className="mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-mute)]">
             {stats.listos}/{stats.filas} listos
           </div>
@@ -215,7 +209,7 @@ export function WhatsappAuto() {
 
         {loadingFilas ? (
           <div className="flex items-center gap-2 p-4 text-sm text-[var(--ink-mute)]">
-            <Loader2 className="h-4 w-4 animate-spin" /> Cargando...
+            <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
           </div>
         ) : errorFilas ? (
           <div className="p-4 text-sm text-[var(--coral)]">
@@ -223,7 +217,7 @@ export function WhatsappAuto() {
           </div>
         ) : filasOrdenadas.length === 0 ? (
           <div className="p-6 text-center text-sm text-[var(--ink-mute)]">
-            Sin filas generadas para esta fecha.
+            Todavía no hay nada leído de este día.
           </div>
         ) : (
           <WhatsappTable fecha={fecha} filas={filasOrdenadas} />
@@ -231,6 +225,8 @@ export function WhatsappAuto() {
       </section>
 
       <MensajesPanel mensajes={mensajes} loading={loadingMensajes} />
+
+      <TelefonosPanel clientes={clientes.filter(c => c.activo)} telefonos={telefonos} />
     </div>
   )
 }
@@ -266,7 +262,7 @@ function ManualBox({ fecha, clientes }: { fecha: string; clientes: ClientePedido
       await procesar.mutateAsync(fecha)
       setTexto('')
       setClienteId('')
-      toast({ title: `${cliente.nombre} enviado a WA auto`, variant: 'success' })
+      toast({ title: `${cliente.nombre} leído: revísalo abajo`, variant: 'success' })
     } catch (err) {
       toast({ title: 'No se pudo procesar', description: errorMessage(err), variant: 'error' })
     }
@@ -300,17 +296,17 @@ function ManualBox({ fecha, clientes }: { fecha: string; clientes: ClientePedido
         <div>
           <div className="flex items-center gap-2">
             <Send className="h-4 w-4 text-[var(--mint)]" />
-            <h3 className="text-base font-medium text-[var(--ink)]">Box manual</h3>
+            <h3 className="text-base font-medium text-[var(--ink)]">Pegar un pedido o una foto</h3>
           </div>
-          <p className="mono mt-1 text-[10px] uppercase tracking-[0.14em] text-[var(--ink-mute)]">
-            Pega un pedido o sube una foto · revisa en WA auto · pasa a Hoy
+          <p className="mt-1 text-xs text-[var(--ink-mute)]">
+            Se lee solo; lo revisas aquí debajo y lo pasas a pedidos.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:flex-nowrap">
           <select
             value={effectiveClienteId}
             onChange={(e) => setClienteId(e.currentTarget.value)}
-            className="h-8 min-w-[220px] rounded-[var(--radius)] border border-[var(--line)] bg-[rgba(255,255,255,.02)] px-2 text-sm text-[var(--ink)] outline-none focus:border-[var(--mint)]"
+            className="h-8 min-w-0 flex-1 basis-full md:min-w-[220px] md:basis-auto rounded-[var(--radius)] border border-[var(--line)] bg-[rgba(255,255,255,.02)] px-2 text-sm text-[var(--ink)] outline-none focus:border-[var(--mint)]"
           >
             <option value="">{sugerido ? sugerido.nombre : 'Cliente...'}</option>
             {clientes.map(c => (
@@ -344,7 +340,7 @@ function ManualBox({ fecha, clientes }: { fecha: string; clientes: ClientePedido
             disabled={!texto.trim() || crearManual.isPending || procesar.isPending}
           >
             {(crearManual.isPending || procesar.isPending) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />}
-            Enviar a WA auto
+            Leer pedido
           </Button>
         </div>
       </div>
@@ -372,8 +368,8 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone: 
     sky: 'text-[var(--sky)]',
   }[tone]
   return (
-    <div className="rounded-[var(--radius)] border border-[var(--line)] bg-[rgba(255,255,255,.018)] px-3 py-2">
-      <div className="label-caps">{label}</div>
+    <div className="rounded-[var(--radius)] border border-[var(--line)] bg-[rgba(255,255,255,.018)] px-2 py-2 md:px-3">
+      <div className="truncate text-xs text-[var(--ink-dim)]">{label}</div>
       <div className={cn('mono mt-1 text-xl font-semibold tabular-nums', toneClass)}>{value}</div>
     </div>
   )
@@ -588,7 +584,7 @@ function TelefonosPanel({ clientes, telefonos }: {
   const onGuardar = (clienteId: string) => {
     const d = draft[clienteId]
     if (!d?.tel?.trim()) {
-      toast({ title: 'Escribe un movil', variant: 'error' })
+      toast({ title: 'Escribe un móvil', variant: 'error' })
       return
     }
     guardar.mutate(
@@ -608,20 +604,20 @@ function TelefonosPanel({ clientes, telefonos }: {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-3 py-2">
         <div className="flex items-center gap-2">
           <Phone className="h-4 w-4 text-[var(--mint)]" />
-          <div className="label-caps">Telefonos del canal</div>
+          <div className="label-caps">Teléfonos de los clientes</div>
           <span className="mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-mute)]">
             <span className="tabular-nums">{telefonos.filter(t => t.activo).length}</span> activos ·{' '}
-            <span className="tabular-nums">{sinTelefono}</span> clientes sin movil
+            <span className="tabular-nums">{sinTelefono}</span> clientes sin móvil
           </span>
         </div>
         <Button size="sm" variant="secondary" onClick={() => setSoloSinTelefono(v => !v)}>
-          {soloSinTelefono ? 'Ver todos' : 'Solo sin movil'}
+          {soloSinTelefono ? 'Ver todos' : 'Solo sin móvil'}
         </Button>
       </div>
 
       {filas.length === 0 ? (
         <div className="px-3 py-6 text-center text-sm text-[var(--ink-mute)]">
-          Todos los clientes activos tienen movil registrado.
+          Todos los clientes activos tienen móvil registrado.
         </div>
       ) : (
         <div className="divide-y divide-[var(--line)]">
@@ -634,7 +630,7 @@ function TelefonosPanel({ clientes, telefonos }: {
                   <div className="truncate font-semibold text-[var(--ink)]">{cliente.nombre}</div>
                   {activos.length === 0 ? (
                     <div className="flex items-center gap-1 text-xs text-[var(--amber)]">
-                      <AlertTriangle className="h-3 w-3" /> sin movil
+                      <AlertTriangle className="h-3 w-3" /> sin móvil
                     </div>
                   ) : (
                     <div className="text-xs text-[var(--ink-mute)]">
@@ -741,7 +737,7 @@ function SinClientePanel({
       <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-3 py-2">
         <div className="flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 text-[var(--amber)]" />
-          <div className="label-caps">Telefonos sin cliente</div>
+          <div className="label-caps">Teléfonos sin cliente</div>
         </div>
         {loading ? <Loader2 className="h-4 w-4 animate-spin text-[var(--ink-mute)]" /> : null}
       </div>

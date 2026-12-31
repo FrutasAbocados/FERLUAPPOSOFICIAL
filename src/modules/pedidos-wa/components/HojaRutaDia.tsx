@@ -181,7 +181,7 @@ export function HojaRutaDia() {
       ) : !rutas.some((r) => r.paradas.length) ? (
         <p className="text-sm text-[var(--ink-dim)]">Todavía no hay pedidos para ese reparto. Al meterlos se colocan solos aquí.</p>
       ) : (
-        <div className="grid items-start gap-3 xl:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
           {rutas.filter((r) => r.paradas.length).map((r) => <RutaEditable key={r.id ?? ''} ruta={r} generales={generales} fecha={fecha} editable={esAdmin} />)}
         </div>
       )}

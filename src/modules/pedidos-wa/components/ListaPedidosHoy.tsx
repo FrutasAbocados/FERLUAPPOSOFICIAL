@@ -49,6 +49,7 @@ import {
   type SubirPedidoDryRun,
 } from '../lib/queries'
 import { euros } from '@/shared/lib/format'
+import { useEmisionPropiaActiva } from '../lib/nave'
 import { BadgeMetodo } from './BadgeMetodo'
 
 const UNIDADES: Unidad[] = [
@@ -83,6 +84,8 @@ export function ListaPedidosHoy() {
   const { data: pedidos, isLoading, error } = usePedidosDelDia(fecha)
   const confirmar = useConfirmarPedido()
   const [confirmandoTodos, setConfirmandoTodos] = useState(false)
+  // Con la facturación propia no hay borradores en ningún sitio: confirmado, sale en la ruta y se pesa.
+  const propia = useEmisionPropiaActiva().data === true
 
   const titulo = format(getBusinessDate(), "EEEE d 'de' MMMM", { locale: es })
 
@@ -105,7 +108,7 @@ export function ListaPedidosHoy() {
     if (confirmables.length === 0) return
     const ok = await confirm({
       title: `¿Confirmar ${confirmables.length} pedido${confirmables.length === 1 ? '' : 's'}?`,
-      description: 'Se creará un borrador en Holded por cada uno. Los chicos editarán pesos y precios antes de emitir.',
+      description: propia ? 'Ya están en la hoja de ruta. La factura o el albarán sale al pesarlos.' : 'Se creará un borrador en Holded por cada uno. Los chicos editarán pesos y precios antes de emitir.',
       confirmLabel: 'Confirmar todos',
     })
     if (!ok) return
@@ -122,7 +125,7 @@ export function ListaPedidosHoy() {
     setConfirmandoTodos(false)
     toast({
       title: `${okCount} confirmado${okCount === 1 ? '' : 's'}`,
-      description: errCount > 0 ? `${errCount} fallaron — revisa la app` : 'Generando borradores en Holded…',
+      description: errCount > 0 ? `${errCount} fallaron — revisa la app` : propia ? 'La factura o el albarán sale al pesarlos' : 'Generando borradores en Holded…',
       variant: errCount > 0 ? 'error' : 'success',
     })
   }
@@ -145,7 +148,7 @@ export function ListaPedidosHoy() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-medium tracking-[-0.01em] text-[var(--ink)] capitalize">
+        <h2 className="text-lg font-medium tracking-[-0.01em] text-[var(--ink)] first-letter:uppercase">
           {titulo}
         </h2>
         <div className="flex items-center gap-2">
@@ -170,7 +173,7 @@ export function ListaPedidosHoy() {
 
       {lista.length === 0 ? (
         <div className="ao-card border-dashed p-8 text-center text-sm text-[var(--ink-mute)]">
-          Hoy aún no hay pedidos. Crea el primero en la pestaña “Captura”.
+          Hoy aún no hay pedidos. Entran por WhatsApp o los metes tú en “Escribir”.
         </div>
       ) : (
         <ul className="space-y-2">
@@ -198,6 +201,7 @@ function PedidoCard({ pedido, log }: { pedido: Pedido; log: HoldedLastLog | null
   const subirHolded = useSubirPedidoAHolded()
   const reemitir = useReemitirBorrador()
 
+  const propia = useEmisionPropiaActiva().data === true
   const subirInfo = bloqueoSubir(pedido)
   const yaSubido  = !!pedido.holded_invoice_id
   const noEsHolded = pedido.cliente?.tipo_factura !== undefined && pedido.cliente.tipo_factura !== 'HOLDED'
@@ -253,13 +257,14 @@ function PedidoCard({ pedido, log }: { pedido: Pedido; log: HoldedLastLog | null
     return [...totals.entries()].map(([u, n]) => `${formatN(n)} ${u}`).join(' · ')
   }, [lineas])
 
-  const siguiente = SIGUIENTE_ESTADO[pedido.estado]
+  // Preparado y entregado los pone el trabajo de la nave, no un botón de aquí.
+  const siguiente = propia && pedido.estado !== 'pendiente' ? undefined : SIGUIENTE_ESTADO[pedido.estado]
 
   const onAvanzar = async () => {
     if (!siguiente) return
     if (siguiente === 'confirmado') {
       // Pre-check: si hay líneas sin precio histórico, avisar antes
-      try {
+      if (!propia) try {
         const dr = await subirHolded.mutateAsync({ pedido_id: pedido.id, fecha, dry_run: true })
         if ('dry_run' in dr) {
           const sinPrecio = dr.summary.no_resueltas
@@ -281,7 +286,7 @@ function PedidoCard({ pedido, log }: { pedido: Pedido; log: HoldedLastLog | null
         {
           onSuccess: () => toast({
             title: 'Confirmado',
-            description: 'Generando borrador en Holded…',
+            description: propia ? 'La factura o el albarán sale al pesarlo' : 'Generando borrador en Holded…',
             variant: 'success',
           }),
           onError: (e: Error) => toast({ title: 'Error', description: e.message, variant: 'error' }),
@@ -394,7 +399,7 @@ function PedidoCard({ pedido, log }: { pedido: Pedido; log: HoldedLastLog | null
               {ESTADO_LABEL[siguiente]}
             </Button>
           )}
-          {yaSubido ? (
+          {propia ? null : yaSubido ? (
             <button
               type="button"
               onClick={onReemitir}

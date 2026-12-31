@@ -2,6 +2,8 @@ import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 
 const eurFull = new Intl.NumberFormat('es-ES', {
+  // 1.204,50 €: sin esto, las cifras de cuatro números salen sin punto.
+  useGrouping: 'always',
   style: 'currency',
   currency: 'EUR',
   maximumFractionDigits: 2,

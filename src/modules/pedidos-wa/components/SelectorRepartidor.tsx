@@ -7,7 +7,7 @@ export function SelectorRepartidor({ pedido, fecha }: { pedido: NavePedido; fech
   const { data: equipo = [] } = useEmpleados()
   const asignar = useAsignarRepartidor(fecha)
   return (
-    <label className="flex items-center gap-2 text-xs text-[var(--ink-mute)]">
+    <label className="flex min-w-0 items-center gap-2 whitespace-nowrap text-xs text-[var(--ink-mute)]">
       Lo lleva
       <select
         value={pedido.repartidor_manual ? pedido.repartidor_id ?? '' : ''}
@@ -16,7 +16,7 @@ export function SelectorRepartidor({ pedido, fecha }: { pedido: NavePedido; fech
           { pedidoId: pedido.id, empleadoId: e.target.value || null },
           { onError: (err) => toast({ variant: 'error', title: 'No se cambió', description: errorMessage(err) }) },
         )}
-        className="h-9 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]"
+        className="h-9 min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]"
       >
         <option value="">Automático{pedido.repartidor_manual ? '' : ` (${pedido.repartidor ?? 'sin asignar'})`}</option>
         {equipo.map((e) => <option key={e.id} value={e.id}>{e.alias || e.nombre}</option>)}

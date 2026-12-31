@@ -51,9 +51,9 @@ export function Productos() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-[var(--color-ink)]">Vinculación productos Holded</h2>
+          <h2 className="text-base font-semibold text-[var(--color-ink)]">Productos</h2>
           <p className="text-xs text-[var(--color-ink-3)]">
-            {conteo.mapeados} de {conteo.total} mapeados · {conteo.sin_mapear} sin vincular
+            {conteo.mapeados} de {conteo.total} enlazados · {conteo.sin_mapear} sin enlazar
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

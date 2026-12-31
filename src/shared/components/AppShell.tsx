@@ -22,6 +22,7 @@ import {
   Home,
   LogOut,
   MessageSquare,
+  MoreHorizontal,
   Receipt,
   ReceiptText,
   ScrollText,
@@ -56,6 +57,8 @@ const MODULES: ModuleNav[] = [
   { key: 'gestoria',        label: 'Gestoría',        to: '/gestoria',        icon: FileSpreadsheet },
   { key: 'documentacion',   label: 'Documentación',   to: '/documentacion',   icon: FolderLock },
 ]
+
+const DIARIAS: ModuleKey[] = ['pedidos_wa', 'facturacion', 'cobros']
 
 const EQUIPO: ModuleNav[] = [
   { key: 'trabajadores',      label: 'Trabajadores', to: '/trabajadores',      icon: CheckSquare },
@@ -198,6 +201,11 @@ export function AppShell() {
   const pedidosEquipo = useEmisionPropiaActiva().data === true && (role === 'empleado' || role === 'gestor_cobros')
   const visible = MODULES.filter((m) => role && canAccess(m.key, role))
     .map((m) => (pedidosEquipo && m.key === 'pedidos_wa' ? { ...m, to: '/trabajadores?tab=nave' } : m))
+  // En el móvil, abajo solo lo de cada día; el resto, en «Más».
+  const fijos = visible.filter((m) => DIARIAS.includes(m.key))
+  const principales = visible.length <= 4 || fijos.length === 0 ? visible.slice(0, 4) : fijos
+  const resto = visible.filter((m) => !principales.includes(m))
+  const [masEn, setMasEn] = useState<string | null>(null)
   const equipo  = EQUIPO.filter((m) => role && canAccess(m.key, role) && (!isAdmin || m.key !== 'condiciones'))
   const socios  = SOCIOS.filter((m) => role && canAccess(m.key, role))
   const [menuOpen, setMenuOpen] = useState({ path: location.pathname, equipo: false, socios: false })
@@ -354,7 +362,7 @@ export function AppShell() {
                 {profile?.display_name ?? '—'}
               </div>
               <div className="micro-caps truncate" style={{ color: 'var(--mint)', marginTop: 1 }}>
-                {profile?.role ?? '—'}
+                {isAdmin ? 'Administración' : isGestorGedofu ? 'Gestoría' : 'Equipo'}
               </div>
             </div>
             <button
@@ -449,12 +457,10 @@ export function AppShell() {
         {/* Bottom nav móvil */}
         {!esEquipo && visible.length > 0 && (
           <nav
-            className="fixed bottom-0 left-0 right-0 z-30 flex overflow-x-auto border-t pb-[env(safe-area-inset-bottom)] md:hidden"
+            className="fixed bottom-0 left-0 right-0 z-30 flex border-t pb-[env(safe-area-inset-bottom)] md:hidden"
             style={{
               borderColor: 'var(--line)',
-              background: 'rgba(10,17,14,.94)',
-              backdropFilter: 'blur(10px)',
-              scrollbarWidth: 'none',
+              background: 'var(--panel)',
             }}
           >
             {!isGestorGedofu && (
@@ -464,8 +470,8 @@ export function AppShell() {
                 onTouchStart={() => preload('/')}
                 className={({ isActive }) =>
                   cn(
-                    'flex min-w-[72px] flex-1 flex-col items-center justify-center gap-1 px-2 py-2 text-[10px] uppercase tracking-wider transition-colors',
-                    isActive ? 'text-[var(--color-mint)]' : 'text-[var(--ink-mute)]',
+                    'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] transition-colors',
+                    isActive ? 'text-[var(--color-mint)]' : 'text-[var(--ink-dim)]',
                   )
                 }
               >
@@ -473,7 +479,7 @@ export function AppShell() {
                 <span className="w-full truncate text-center">Inicio</span>
               </NavLink>
             )}
-            {visible.map((m) => (
+            {principales.map((m) => (
               <NavLink
                 key={m.key}
                 to={m.to}
@@ -481,8 +487,8 @@ export function AppShell() {
                 onFocus={() => preload(m.to)}
                 className={({ isActive }) =>
                   cn(
-                    'flex min-w-[72px] flex-1 flex-col items-center justify-center gap-1 px-2 py-2 text-[10px] uppercase tracking-wider transition-colors',
-                    isActive ? 'text-[var(--color-mint)]' : 'text-[var(--ink-mute)]',
+                    'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] transition-colors',
+                    isActive ? 'text-[var(--color-mint)]' : 'text-[var(--ink-dim)]',
                   )
                 }
               >
@@ -490,8 +496,30 @@ export function AppShell() {
                 <span className="w-full truncate text-center">{m.label}</span>
               </NavLink>
             ))}
+            {resto.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setMasEn(location.pathname)}
+                className={cn(
+                  'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px]',
+                  resto.some((m) => location.pathname.startsWith(m.to)) ? 'text-[var(--color-mint)]' : 'text-[var(--ink-dim)]',
+                )}
+              >
+                <MoreHorizontal className="h-5 w-5 shrink-0" strokeWidth={1.6} />
+                <span>Más</span>
+              </button>
+            )}
           </nav>
         )}
+
+        <MobileDrawer
+          open={masEn === location.pathname}
+          onOpenChange={(open) => setMasEn(open ? location.pathname : null)}
+          title="Más"
+          Icon={MoreHorizontal}
+          items={resto}
+          preload={preload}
+        />
 
         <MobileDrawer
           open={equipoOpen}

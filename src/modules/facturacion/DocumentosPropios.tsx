@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { FichaFiscalModal, type FichaPendiente } from './FichaFiscalModal'
 import { History, Loader2, Printer, Send } from 'lucide-react'
 import { imprimirDocumentos } from '@/modules/pedidos-wa/lib/exportacion/albaranA4Imprimir'
 import type { AlbaranValorado } from '@/modules/pedidos-wa/lib/exportacion/albaranA4'
@@ -28,7 +29,7 @@ import {
 } from './lib/documentos-queries'
 import { ControlVentas, HistoriaDocumento } from './RegistroVentas'
 
-const PESTANAS = [['emitidos', 'Emitidos'], ['mes', 'Factura del mes'], ['sin', 'Sin factura'], ['control', 'Control']] as const
+const PESTANAS = [['emitidos', 'Emitidos'], ['mes', 'Del mes'], ['sin', 'Sin factura'], ['control', 'Control']] as const
 type Pestana = (typeof PESTANAS)[number][0]
 const CLASES = { factura: 'Factura', albaran: 'Albarán', rectificativa: 'Rectificativa' }
 
@@ -80,15 +81,17 @@ export function DocumentosPropios() {
   const [hasta, setHasta] = useState(hoy)
   return (
     <section className="ao-panel overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] p-2">
-        {PESTANAS.map(([k, l]) => (
-          <button key={k} type="button" aria-pressed={pestana === k} onClick={() => setPestana(k)}
-            className={cn('h-8 rounded-md px-2 text-xs font-semibold sm:px-3', pestana === k ? 'bg-[var(--mint)] text-black' : 'text-[var(--ink-dim)]')}>{l}</button>
-        ))}
-        <div className="ml-auto flex items-center gap-1.5 text-xs text-[var(--ink-mute)]">
-          {pestana !== 'mes' && <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-8 w-36 text-xs" aria-label="Desde el día" />}
-          {pestana === 'mes' && 'Hasta el'}
-          <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-8 w-36 text-xs" aria-label="Hasta el día" />
+      <div className="flex flex-col gap-2 border-b border-[var(--line)] p-2 md:flex-row md:items-center">
+        <div className="grid grid-cols-4 gap-1 md:flex">
+          {PESTANAS.map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={pestana === k} onClick={() => setPestana(k)}
+              className={cn('h-10 whitespace-nowrap rounded-md px-1 text-xs font-semibold md:h-8 md:px-3', pestana === k ? 'bg-[var(--mint)] text-black' : 'text-[var(--ink-dim)] hover:bg-white/[.04]')}>{l}</button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1.5 text-xs text-[var(--ink-mute)] md:ml-auto">
+          {pestana === 'mes' ? 'Hasta el' : 'Del'}
+          {pestana !== 'mes' && <><Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-10 min-w-0 flex-1 text-xs md:h-8 md:w-36" aria-label="Desde el día" />al</>}
+          <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-10 min-w-0 flex-1 text-xs md:h-8 md:w-36" aria-label="Hasta el día" />
         </div>
       </div>
       {pestana === 'emitidos' && <Emitidos desde={desde} hasta={hasta} />}
@@ -109,7 +112,7 @@ function Emitidos({ desde, hasta }: { desde: string; hasta: string }) {
   }, [q.data, busca])
   return (
     <>
-      <div className="p-2"><Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente o número…" className="h-8 text-xs" /></div>
+      <div className="p-2"><Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente o número…" className="h-10 text-sm md:h-8 md:text-xs" /></div>
       <Estado cargando={q.isLoading} error={q.error} vacio={filas.length ? null : 'No hay documentos en estas fechas.'} />
       <ul className="max-h-[60vh] divide-y divide-[var(--line)] overflow-y-auto">
         {filas.map((d) => (
@@ -168,7 +171,7 @@ function DocumentoModal({ doc, onClose }: { doc: DocumentoPropio; onClose: () =>
                 </li>
               ))}
             </ul>
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
               <Button variant="outline" onClick={() => setHistoria(true)}><History className="h-4 w-4" /> Historia</Button>
               {puede && <Button variant="outline" onClick={() => setCorrigiendo(true)}>Corregir o abonar</Button>}
               <Button variant="outline" onClick={() => void enviar(d.documento)}><Send className="h-4 w-4" /> Enviar PDF</Button>
@@ -260,6 +263,7 @@ function FacturaDelMes({ hasta }: { hasta: string }) {
   const q = useAlbaranesPendientes(hasta)
   const facturar = useFacturarAlbaranes()
   const [enCurso, setEnCurso] = useState(false)
+  const [ficha, setFicha] = useState<FichaPendiente | null>(null)
   const grupos = q.data ?? []
   const listos = grupos.filter((g) => g.ficha_lista && g.total > 0)
   const mesActual = hoyMadrid().slice(0, 7)
@@ -294,21 +298,24 @@ function FacturaDelMes({ hasta }: { hasta: string }) {
       <Estado cargando={q.isLoading} error={q.error} vacio={grupos.length ? null : 'No queda ningún albarán por facturar.'} />
       <ul className="divide-y divide-[var(--line)]">
         {grupos.map((g) => (
-          <li key={`${g.contact_id}${g.mes}`} className="flex items-center gap-3 px-3 py-2">
-            <div className="min-w-0 flex-1">
+          <li key={`${g.contact_id}${g.mes}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 sm:flex-nowrap">
+            <div className="min-w-0 flex-1 basis-full sm:basis-0">
               <p className="truncate text-sm text-[var(--ink)]">{g.cliente}</p>
               <p className="text-xs text-[var(--ink-mute)]">
                 {g.albaranes.length} {g.albaranes.length === 1 ? 'albarán' : 'albaranes'} · del {dia(g.albaranes[0].fecha)} al {dia(g.albaranes[g.albaranes.length - 1].fecha)}
                 {g.mes.slice(0, 7) < mesActual && <b className="text-[var(--amber)]"> · de un mes anterior</b>}
-                {!g.ficha_lista && <b className="text-[var(--amber)]"> · falta completar su ficha fiscal</b>}
+                {!g.ficha_lista && <b className="text-[var(--amber)]"> · faltan sus datos de factura</b>}
                 {g.total <= 0 && <b className="text-[var(--amber)]"> · nada que cobrar</b>}
               </p>
             </div>
-            <span className="text-sm font-semibold tabular-nums text-[var(--ink)]">{euros(g.total)}</span>
-            <Button size="sm" variant="outline" disabled={!g.ficha_lista || g.total <= 0 || enCurso} onClick={() => void emitir([g])}>Facturar</Button>
+            <span className="mr-auto text-sm font-semibold tabular-nums text-[var(--ink)] sm:mr-0">{euros(g.total)}</span>
+            {g.ficha_lista
+              ? <Button size="sm" variant="outline" disabled={g.total <= 0 || enCurso} onClick={() => void emitir([g])}>Facturar</Button>
+              : <Button size="sm" variant="outline" onClick={() => setFicha({ nombre: g.cliente, contactId: g.contact_id })}>Completar datos</Button>}
           </li>
         ))}
       </ul>
+      {ficha && <FichaFiscalModal ficha={ficha} onClose={() => setFicha(null)} />}
     </>
   )
 }
@@ -316,6 +323,7 @@ function FacturaDelMes({ hasta }: { hasta: string }) {
 function SinFactura({ desde, hasta }: { desde: string; hasta: string }) {
   const q = useSinDocumento(desde, hasta)
   const marcar = useMarcarSinFactura()
+  const [ficha, setFicha] = useState<FichaPendiente | null>(null)
   const filas = q.data ?? []
 
   async function emitir(pedidoId: string, cliente: string, total: number) {
@@ -335,17 +343,20 @@ function SinFactura({ desde, hasta }: { desde: string; hasta: string }) {
       <Estado cargando={q.isLoading} error={q.error} vacio={filas.length ? null : 'Todo lo preparado tiene su documento.'} />
       <ul className="divide-y divide-[var(--line)]">
         {filas.map((p) => (
-          <li key={p.pedido_id} className="flex items-center gap-3 px-3 py-2">
+          <li key={p.pedido_id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 sm:flex-nowrap">
             <span className="w-10 shrink-0 text-xs tabular-nums text-[var(--ink-mute)]">{dia(p.fecha)}</span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-[70%] sm:basis-0">
               <p className="truncate text-sm text-[var(--ink)]">{p.cliente}</p>
               <p className={cn('text-xs', p.motivo ? 'text-[var(--ink-mute)]' : 'text-[var(--amber)]')}>{p.motivo ? MOTIVOS_SIN_FACTURA[p.motivo] : `Falta el documento${p.bloqueo ? `: ${p.bloqueo}` : ''}`}</p>
             </div>
-            <span className="text-sm tabular-nums text-[var(--ink-dim)]">{euros(p.total)}</span>
-            <Button size="sm" variant="outline" disabled={marcar.isPending} onClick={() => void emitir(p.pedido_id, p.cliente, p.total)}>Emitir</Button>
+            <span className="ml-auto text-sm tabular-nums text-[var(--ink-dim)] sm:ml-0">{euros(p.total)}</span>
+            {!p.motivo && /ficha fiscal/i.test(p.bloqueo ?? '')
+              ? <Button size="sm" variant="outline" onClick={() => setFicha({ nombre: p.cliente, pedidoId: p.pedido_id })}>Completar datos</Button>
+              : <Button size="sm" variant="outline" disabled={marcar.isPending} onClick={() => void emitir(p.pedido_id, p.cliente, p.total)}>Emitir</Button>}
           </li>
         ))}
       </ul>
+      {ficha && <FichaFiscalModal ficha={ficha} onClose={() => setFicha(null)} />}
     </>
   )
 }

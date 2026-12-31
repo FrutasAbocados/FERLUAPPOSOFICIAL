@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, Download, FileText, Link2, Send, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, Download, FileText, Link2, Send, ShieldCheck } from 'lucide-react'
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
@@ -135,6 +135,7 @@ function Periodo({ para, onClose, refrescar }: { para: 'exportar' | 'requerimien
 export function SinEnvio({ e, clave, verDeclaracion }: { e: EstadoVerifactu; clave: readonly string[]; verDeclaracion: () => void }) {
   const client = useQueryClient()
   const [ahora] = useState(() => Date.now())
+  const [opciones, setOpciones] = useState(false)
   const [abierto, setAbierto] = useState<'cadena' | 'exportar' | 'requerimiento' | null>(null)
   const refrescar = () => void client.invalidateQueries({ queryKey: clave })
   const comprobar = useMutation({
@@ -162,14 +163,19 @@ export function SinEnvio({ e, clave, verDeclaracion }: { e: EstadoVerifactu; cla
         <span className="tabular-nums">{e.total} registradas</span>
         {facturas.ultima_at && <span className="tabular-nums">Comprobadas: {hora(facturas.ultima_at)}</span>}
         {caduca !== null && caduca < 60 && <strong className="tabular-nums text-[var(--amber)]">{caduca < 0 ? 'Certificado caducado' : `El certificado caduca en ${caduca} días`}</strong>}
-        <span className="grid w-full grid-cols-2 gap-2 md:ml-auto md:flex md:w-auto">
+        <button type="button" aria-expanded={opciones} onClick={() => setOpciones((v) => !v)} className="ml-auto inline-flex h-9 items-center gap-1 px-1 font-semibold text-[var(--ink-dim)] hover:text-[var(--ink)] md:h-8">
+          Registros <ChevronDown className={`h-3.5 w-3.5 transition-transform ${opciones ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+      {opciones && (
+        <span className="grid grid-cols-2 gap-2 border-t border-[var(--line)] p-3 md:flex md:flex-wrap">
           <Button size="sm" variant="outline" className="h-9 md:h-8" disabled={comprobar.isPending} onClick={() => comprobar.mutate()}><ShieldCheck className="h-3.5 w-3.5" /> {comprobar.isPending ? 'Comprobando…' : 'Comprobar'}</Button>
           <Button size="sm" variant="outline" className="h-9 md:h-8" onClick={() => setAbierto('cadena')}><Link2 className="h-3.5 w-3.5" /> Cadena</Button>
           <Button size="sm" variant="outline" className="h-9 md:h-8" onClick={() => setAbierto('exportar')}><Download className="h-3.5 w-3.5" /> Exportar</Button>
           <Button size="sm" variant="outline" className="h-9 md:h-8" onClick={() => setAbierto('requerimiento')}><Send className="h-3.5 w-3.5" /> Requerimiento</Button>
           <Button size="sm" variant="outline" className="col-span-2 h-9 md:h-8" onClick={verDeclaracion}><FileText className="h-3.5 w-3.5" /> Declaración responsable</Button>
         </span>
-      </div>
+      )}
       {alarmas.map((c) => (
         <p key={c.alarma_seq} role="alert" className="border-t border-[var(--line)] px-3 py-2 text-xs text-[var(--coral)]">
           <strong>{c === facturas ? 'Una factura' : 'Un evento'} ya no es como se guardó</strong> (registro {c.alarma_seq}, {hora(c.alarma_at!)}): {c.alarma_detalle}. Se puede seguir facturando; avisad a LumoTech.

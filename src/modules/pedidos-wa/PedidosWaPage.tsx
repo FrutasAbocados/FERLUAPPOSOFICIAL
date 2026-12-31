@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageTopbar } from '@/shared/components/PageTopbar'
-import { Coins, FileText, MessageSquareText, Package, Repeat, ShoppingCart, Truck, Users, Zap } from 'lucide-react'
+import { ClipboardList, Coins, FileText, MessageSquareText, MoreHorizontal, Package, Repeat, ShoppingCart, Truck, Users, Weight, Zap, type LucideIcon } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import { useEmisionPropiaActiva } from './lib/nave'
 
@@ -17,7 +17,30 @@ const ListaPedidosHoy = lazy(() => import('./components/ListaPedidosHoy').then(m
 const Productos = lazy(() => import('./components/Productos').then(m => ({ default: m.Productos })))
 const Recurrentes = lazy(() => import('./components/Recurrentes').then(m => ({ default: m.Recurrentes })))
 
-type Tab = 'wa-auto' | 'captura' | 'hoy' | 'compra' | 'compras-prov' | 'mapeo-costes' | 'ruta' | 'clientes' | 'productos' | 'recurrentes'
+const NaveView = lazy(() => import('./components/NaveView').then(m => ({ default: m.NaveView })))
+
+type Tab = 'pesar' | 'wa-auto' | 'captura' | 'hoy' | 'compra' | 'compras-prov' | 'mapeo-costes' | 'ruta' | 'clientes' | 'productos' | 'recurrentes'
+
+type Entrada = [Tab, string, LucideIcon]
+/** Lo de cada día, en el orden en que se hace. */
+const DIARIO: Entrada[] = [
+  ['wa-auto', 'WhatsApp', MessageSquareText],
+  ['captura', 'Escribir', Zap],
+  ['hoy', 'Del día', ClipboardList],
+  ['ruta', 'Ruta', Truck],
+  ['compra', 'Compra', ShoppingCart],
+]
+const PESAR: Entrada = ['pesar', 'Pesar', Weight]
+const MAS: Entrada[] = [
+  ['compras-prov', 'Facturas de compra', FileText],
+  ['recurrentes', 'Pedidos fijos', Repeat],
+  ['clientes', 'Clientes', Users],
+  ['productos', 'Productos', Package],
+  ['mapeo-costes', 'Costes por producto', Coins],
+]
+const BOTON = 'flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] border px-1 text-[13px] font-medium md:min-h-9 md:px-3.5'
+const ACTIVO = 'border-[var(--mint)] bg-[var(--mint-glow)] text-[var(--mint)]'
+const INACTIVO = 'border-[var(--line)] text-[var(--ink-dim)] hover:border-[var(--line-2)] hover:text-[var(--ink)]'
 
 export function PedidosWaPage() {
   // `?tab=compras-prov` llega desde la barra de la cola y la notificación.
@@ -25,46 +48,31 @@ export function PedidosWaPage() {
   // Con la emisión propia, la hoja de ruta se hace sola y es la misma que ven los repartidores.
   const propia = useEmisionPropiaActiva().data === true
   const [tab, setTab] = useState<Tab>(params.get('tab') === 'compras-prov' ? 'compras-prov' : 'wa-auto')
+  const [mas, setMas] = useState(false)
+  const diario = propia ? [...DIARIO, PESAR] : DIARIO
+  const enMas = MAS.some(([k]) => k === tab)
+  const elegir = (k: Tab) => { setTab(k); setMas(false) }
 
   return (
     <div className="flex h-full flex-col overflow-x-hidden">
       <PageTopbar
         breadcrumb="OPERACIONES · PEDIDOS"
-        title="Pedidos WhatsApp"
-        subtitle="Entrada WhatsApp · organización · Holded"
+        title="Pedidos"
+        subtitle="Del mensaje del cliente a la hoja de ruta"
       />
 
-      <nav className="border-b border-[var(--line)] px-4 py-3 sm:px-9" role="tablist">
-        <div className="ao-tabbar max-w-full overflow-x-auto">
-          <TabBtn active={tab === 'wa-auto'} onClick={() => setTab('wa-auto')}>
-            <MessageSquareText className="h-3.5 w-3.5" /> WA auto
-          </TabBtn>
-          <TabBtn active={tab === 'captura'} onClick={() => setTab('captura')}>
-            <Zap className="h-3.5 w-3.5" /> Captura
-          </TabBtn>
-          <TabBtn active={tab === 'hoy'}   onClick={() => setTab('hoy')}>Hoy</TabBtn>
-          <TabBtn active={tab === 'compra'} onClick={() => setTab('compra')}>
-            <ShoppingCart className="h-3.5 w-3.5" /> Compra
-          </TabBtn>
-          <TabBtn active={tab === 'compras-prov'} onClick={() => setTab('compras-prov')}>
-            <FileText className="h-3.5 w-3.5" /> Facturas prov
-          </TabBtn>
-          <TabBtn active={tab === 'mapeo-costes'} onClick={() => setTab('mapeo-costes')}>
-            <Coins className="h-3.5 w-3.5" /> Mapeo costes
-          </TabBtn>
-          <TabBtn active={tab === 'ruta'}  onClick={() => setTab('ruta')}>
-            <Truck className="h-3.5 w-3.5" /> Hoja de ruta
-          </TabBtn>
-          <TabBtn active={tab === 'clientes'} onClick={() => setTab('clientes')}>
-            <Users className="h-3.5 w-3.5" /> Clientes
-          </TabBtn>
-          <TabBtn active={tab === 'productos'} onClick={() => setTab('productos')}>
-            <Package className="h-3.5 w-3.5" /> Productos
-          </TabBtn>
-          <TabBtn active={tab === 'recurrentes'} onClick={() => setTab('recurrentes')}>
-            <Repeat className="h-3.5 w-3.5" /> Recurrentes
-          </TabBtn>
+      <nav className="border-b border-[var(--line)] px-4 py-3 sm:px-9" aria-label="Pedidos">
+        <div className="grid grid-cols-4 gap-1.5 md:flex md:flex-wrap" role="tablist">
+          {diario.map(([k, l, Icon]) => <TabBtn key={k} active={tab === k} onClick={() => elegir(k)}><Icon className="hidden h-4 w-4 shrink-0 md:block" /> {l}</TabBtn>)}
+          <button type="button" aria-expanded={mas || enMas} onClick={() => setMas((v) => !v)} className={cn(BOTON, propia ? 'col-span-2' : 'col-span-3', enMas ? ACTIVO : INACTIVO)}>
+            <MoreHorizontal className="h-4 w-4 shrink-0" /> {enMas ? MAS.find(([k]) => k === tab)![1] : 'Más'}
+          </button>
         </div>
+        {mas && (
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5 md:flex md:flex-wrap" role="tablist" aria-label="Más">
+            {MAS.map(([k, l, Icon]) => <TabBtn key={k} active={tab === k} onClick={() => elegir(k)}><Icon className="h-4 w-4 shrink-0" /> {l}</TabBtn>)}
+          </div>
+        )}
       </nav>
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
@@ -77,6 +85,7 @@ export function PedidosWaPage() {
           {tab === 'compras-prov' && <Compras />}
           {tab === 'mapeo-costes' && <MapeoCostes />}
           {tab === 'ruta'         && (propia ? <HojaRutaDia /> : <HojaRuta />)}
+          {tab === 'pesar'        && <NaveView />}
           {tab === 'clientes'     && <ListaClientes />}
           {tab === 'productos'    && <Productos />}
           {tab === 'recurrentes'  && <Recurrentes />}
@@ -90,7 +99,7 @@ export function PedidosWaPage() {
 function TabFallback() {
   return (
     <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center text-sm text-[var(--color-ink-3)]">
-      Cargando...
+      Cargando…
     </div>
   )
 }
@@ -106,10 +115,7 @@ function TabBtn({ active, onClick, children }: {
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={cn(
-        'ao-tab flex shrink-0 items-center gap-1.5 whitespace-nowrap',
-      )}
-      data-active={active}
+      className={cn(BOTON, active ? ACTIVO : INACTIVO)}
     >
       {children}
     </button>
