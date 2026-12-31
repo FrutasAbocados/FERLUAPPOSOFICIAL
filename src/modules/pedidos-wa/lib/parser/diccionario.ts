@@ -9,6 +9,7 @@ export const ABREVIATURAS_FALLBACK: Record<string, string> = {
   'pim padron':       'Pimiento de padrón',
   'tom':              'Tomate',
   'tom pera':         'Tomate pera',
+  'tom azul':         'Tomate azul kg',
   'tomate pera':      'Tomate pera',
   'daniela':          'Tomate daniela',
   'cherry':           'Tomate cherry',

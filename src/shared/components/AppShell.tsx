@@ -2,14 +2,17 @@ import { useCallback, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
 import { ColaComprasBarra } from '@/modules/pedidos-wa/components/ColaComprasBarra'
 import { AvisoLegalGate } from '@/modules/trabajadores/components/AvisoLegalGate'
+import { EmpleadoNav } from '@/modules/trabajadores/components/EmpleadoNav'
 import { BotonEnsayo } from '@/shared/components/BotonEnsayo'
 import {
   BarChart3,
   CalendarDays,
   Banknote,
   CheckSquare,
+  ChevronLeft,
   ChevronRight,
   Contact,
   FileText,
@@ -57,7 +60,6 @@ const MODULES: ModuleNav[] = [
 const EQUIPO: ModuleNav[] = [
   { key: 'trabajadores',      label: 'Trabajadores', to: '/trabajadores',      icon: CheckSquare },
   { key: 'bbdd_trabajadores', label: 'BBDD',         to: '/bbdd-trabajadores', icon: Users },
-  { key: 'rrhh',              label: 'RRHH',         to: '/rrhh',              icon: UsersRound },
   { key: 'nominas',           label: 'Nóminas',      to: '/nominas',           icon: FileText },
   { key: 'condiciones',       label: 'Condiciones',  to: '/condiciones',       icon: ScrollText },
 ]
@@ -83,10 +85,14 @@ const PRELOADERS: Record<string, () => void> = {
   '/documentacion':    () => { void import('@/modules/documentacion/DocumentacionPage') },
   '/trabajadores':     () => { void import('@/modules/trabajadores/TrabajadoresOpPage') },
   '/bbdd-trabajadores':() => { void import('@/modules/trabajadores/TrabajadoresPage') },
-  '/rrhh':             () => { void import('@/modules/rrhh/RrhhPage') },
   '/nominas':          () => { void import('@/modules/nominas/NominasPage') },
   '/condiciones':      () => { void import('@/modules/condiciones/CondicionesPage') },
   '/sueldos':          () => { void import('@/modules/sueldos/SueldosPage') },
+}
+
+const BARRA = 'ao-barra-oculta'
+function leerBarra(): boolean | null {
+  try { const v = localStorage.getItem(BARRA); return v === null ? null : v === '1' } catch { return null }
 }
 
 function getInitials(name: string) {
@@ -184,7 +190,14 @@ export function AppShell() {
       void import('@/modules/manager/lib/queries').then((m) => m.prefetchManagerResumen(qc))
     }
   }, [qc, role])
+  // El equipo tiene un solo menú (EmpleadoNav); administración lo ve en la vista previa.
+  const esEquipo = role === 'empleado' || role === 'gestor_cobros'
+    || (role === 'admin_full' && location.pathname === '/trabajadores' && new URLSearchParams(location.search).get('preview') === 'empleado')
+  const conBarra = role !== 'empleado'
+  // Con la emisión propia, «Pedidos» del equipo es donde se pesa y se confirma, no la entrada de WhatsApp.
+  const pedidosEquipo = useEmisionPropiaActiva().data === true && (role === 'empleado' || role === 'gestor_cobros')
   const visible = MODULES.filter((m) => role && canAccess(m.key, role))
+    .map((m) => (pedidosEquipo && m.key === 'pedidos_wa' ? { ...m, to: '/trabajadores?tab=nave' } : m))
   const equipo  = EQUIPO.filter((m) => role && canAccess(m.key, role) && (!isAdmin || m.key !== 'condiciones'))
   const socios  = SOCIOS.filter((m) => role && canAccess(m.key, role))
   const [menuOpen, setMenuOpen] = useState({ path: location.pathname, equipo: false, socios: false })
@@ -205,6 +218,14 @@ export function AppShell() {
     }))
   }, [location.pathname])
 
+  const [elegida, setElegida] = useState(leerBarra)
+  const oculta = elegida ?? false
+  const [toqueX, setToqueX] = useState(0)
+  const ocultar = (v: boolean) => {
+    setElegida(v)
+    try { localStorage.setItem(BARRA, v ? '1' : '0') } catch { /* solo dura esta visita */ }
+  }
+
   const isEquipoActive = equipo.some(m => location.pathname.startsWith(m.to))
   const isSociosActive = socios.some(m => location.pathname.startsWith(m.to))
 
@@ -212,9 +233,13 @@ export function AppShell() {
     <div className="flex h-full overflow-x-hidden">
 
       {/* ── Sidebar desktop ── */}
-      <aside
-        className="app-shell-sidebar hidden md:flex w-[236px] flex-col"
+      {conBarra && <aside
+        className="app-shell-sidebar hidden w-[236px] shrink-0 flex-col transition-[margin] duration-200 motion-reduce:transition-none md:flex"
+        inert={oculta}
+        onTouchStart={(e) => setToqueX(e.touches[0].clientX)}
+        onTouchEnd={(e) => { if (toqueX - e.changedTouches[0].clientX > 50) ocultar(true) }}
         style={{
+          marginLeft: oculta ? -236 : 0,
           background: 'linear-gradient(180deg, rgba(14,21,18,.96), rgba(10,17,14,.92))',
           backdropFilter: 'blur(14px)',
           WebkitBackdropFilter: 'blur(14px)',
@@ -343,7 +368,16 @@ export function AppShell() {
             </button>
           </div>
         </div>
-      </aside>
+      </aside>}
+      {conBarra && <button
+        type="button"
+        onClick={() => ocultar(!oculta)}
+        aria-label={oculta ? 'Mostrar el menú' : 'Esconder el menú'}
+        className="fixed top-1/2 z-30 hidden h-16 w-5 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 border-[var(--line)] bg-[var(--panel)] text-[var(--ink-dim)] transition-[left] duration-200 motion-reduce:transition-none md:flex"
+        style={{ left: oculta ? 0 : 236 }}
+      >
+        {oculta ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+      </button>}
 
       {/* ── Main area ── */}
       <main className="app-shell-main flex min-w-0 flex-1 flex-col">
@@ -358,7 +392,7 @@ export function AppShell() {
             >
               Abocados
             </Link>
-            <div className="flex items-center gap-1">
+            {esEquipo ? <span className="truncate text-sm text-[var(--ink-dim)]">{profile?.display_name}</span> : <div className="flex items-center gap-1">
               {equipo.length > 0 && (
                 <button
                   type="button"
@@ -400,19 +434,20 @@ export function AppShell() {
               >
                 <LogOut className="h-4 w-4" strokeWidth={1.6} />
               </button>
-            </div>
+            </div>}
           </header>
         </div>
 
         {isAdmin ? <ColaComprasBarra /> : <AvisoLegalGate />}
         <BotonEnsayo userId={profile?.id} />
+        {esEquipo && <EmpleadoNav />}
 
         <div className="w-full max-w-full flex-1 overflow-y-auto overflow-x-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
           <Outlet key={location.pathname} />
         </div>
 
         {/* Bottom nav móvil */}
-        {visible.length > 0 && (
+        {!esEquipo && visible.length > 0 && (
           <nav
             className="fixed bottom-0 left-0 right-0 z-30 flex overflow-x-auto border-t pb-[env(safe-area-inset-bottom)] md:hidden"
             style={{

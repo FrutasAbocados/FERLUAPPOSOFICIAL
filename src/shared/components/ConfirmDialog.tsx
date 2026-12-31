@@ -22,7 +22,7 @@ export function ConfirmDialog() {
             {pending?.title ?? ''}
           </Dialog.Title>
           {pending?.description && (
-            <Dialog.Description className="mt-2 text-sm text-[var(--ink-dim)]">
+            <Dialog.Description className="mt-2 whitespace-pre-line text-sm text-[var(--ink-dim)]">
               {pending.description}
             </Dialog.Description>
           )}

@@ -2,8 +2,11 @@
 // Sube un pedido WA a Holded como factura (invoice) o albarán (waybill) según
 // pedidos_wa_clientes.holded_doc_type. Idempotente vía pedidos_wa.holded_invoice_id.
 //
-// Body: { pedido_id: uuid, dry_run?: boolean, auto?: boolean }
+// Body: { pedido_id: uuid, dry_run?: boolean, auto?: boolean, sincronizar?: boolean }
+// sincronizar: pasa a Holded lo pesado en la nave (lo puede pedir cualquier trabajador).
 // Auth: admin_full | admin_op | responsable, o JWT service_role (trigger/cron).
+
+import { siguienteNumeroFactura } from './numeracion.ts'
 
 // ── inline de _shared/holded.ts ──────────────────────────────────────────────
 const HOLDED_BASE = 'https://api.holded.com/api/invoicing/v1/documents'
@@ -37,32 +40,18 @@ function generarLoteAleatorio(fechaIso: string): string {
   return `LT-${d}-${rand}`
 }
 
+// El número sale del mayor de la serie entre las últimas facturas de Holded y
+// las ya sincronizadas en la base (por si el listado de Holded no las trae).
 async function getNextInvoiceNum(): Promise<string | null> {
   try {
-    const res = await fetch(`${HOLDED_BASE}/invoice?limit=100`, {
-      headers: { key: HOLDED_KEY, accept: 'application/json' },
-    })
+    const [res, db] = await Promise.all([
+      fetch(`${HOLDED_BASE}/invoice?limit=100`, { headers: { key: HOLDED_KEY, accept: 'application/json' } }),
+      fetch(`${SUPABASE_URL}/rest/v1/manager_facturas?tipo=eq.VENTA&doc_number=like.F*&select=doc_number&order=fecha.desc&limit=500`, { headers: dbHeaders }),
+    ])
     if (!res.ok) return null
     const docs = await res.json() as Array<{ docNumber?: string }>
-    let maxNum = 0
-    let winnerDoc = ''
-    for (const doc of docs) {
-      const dn = doc.docNumber ?? ''
-      const m = dn.match(/(\d+)$/)
-      if (!m) continue
-      const n = parseInt(m[1], 10)
-      if (n > maxNum) { maxNum = n; winnerDoc = dn }
-    }
-    if (maxNum === 0 || !winnerDoc) return null
-    // Preservar ceros a la izquierda si los hay (ej: "0243" → "0244")
-    const m = winnerDoc.match(/^(.*?)(\d+)$/)!
-    const prefix = m[1]
-    const numStr = m[2]
-    const nextNum = maxNum + 1
-    const padded = numStr.startsWith('0') && numStr.length > 1
-      ? String(nextNum).padStart(numStr.length, '0')
-      : String(nextNum)
-    return `${prefix}${padded}`
+    const filas = db.ok ? await db.json() as Array<{ doc_number?: string }> : []
+    return siguienteNumeroFactura([...docs.map(d => d.docNumber), ...filas.map(f => f.doc_number)])
   } catch { return null }
 }
 function decodeJwtPayload(token: string): Record<string, unknown> {
@@ -261,15 +250,121 @@ function buildHoldedBody(p: PedidoRow, lineas: PrecioResuelto[], numFactura?: st
   }
 }
 
+// ── Nave: llevar a Holded lo pesado por la mañana ────────────────────────────
+// Sustituye las líneas del documento que creó el trigger por las del albarán
+// valorado (mismo cálculo que el papel) y comprueba que Holded da los mismos
+// totales. El resultado queda en pedidos_wa_nave.holded_sync_*.
+type LineaAlbaran = {
+  producto: string; producto_pedido: string; holded_product_id: string | null
+  cantidad: number | string; precio: number | string; iva_pct: number | string
+  gratis: boolean; lote: string | null; sin_precio: boolean
+}
+type Albaran = { fecha_pedido: string; holded_id: string | null; tipo_holded: string | null; base: number | string; cuota: number | string; lineas: LineaAlbaran[] }
+
+function itemsDesdeAlbaran(a: Albaran) {
+  return a.lineas
+    .filter(l => Number(l.cantidad) > 0 && !(l.gratis && Number(l.precio) === 0))
+    .map(l => {
+      const lote = l.lote ?? ''
+      const conProducto = !!l.holded_product_id
+      return {
+        name: conProducto ? l.producto : l.producto_pedido,
+        desc: conProducto || l.producto === l.producto_pedido ? lote : [l.producto, lote].filter(Boolean).join(' · '),
+        units: Number(l.cantidad),
+        // Holded ignora `price`: el precio unitario va en `subtotal` (igual que al crear).
+        subtotal: Number(l.precio),
+        tax: Number(l.iva_pct),
+        ...(conProducto ? { productId: l.holded_product_id } : {}),
+      }
+    })
+}
+
+async function sincronizarNave(pedidoId: string): Promise<Response> {
+  const anotar = async (ok: boolean, error: string | null) => {
+    await fetch(`${SUPABASE_URL}/rest/v1/pedidos_wa_nave?pedido_id=eq.${pedidoId}`, {
+      method: 'PATCH',
+      headers: { ...dbHeaders, prefer: 'return=minimal' },
+      body: JSON.stringify({ holded_sync_at: new Date().toISOString(), holded_sync_ok: ok, holded_sync_error: error }),
+    }).catch(() => undefined)
+  }
+  const navRes = await fetch(`${SUPABASE_URL}/rest/v1/pedidos_wa_nave?pedido_id=eq.${pedidoId}&select=lineas`, { headers: dbHeaders })
+  const nav = navRes.ok ? (await navRes.json() as Array<{ lineas: unknown }>)[0] : undefined
+  if (!nav) return jsonRes({ error: 'el pedido no está pesado en la nave' }, 409)
+
+  const albRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/pedidos_wa_albaran_valorado_interno`, {
+    method: 'POST', headers: dbHeaders, body: JSON.stringify({ p_pedido_id: pedidoId, p_lineas: nav.lineas }),
+  })
+  if (!albRes.ok) {
+    const msg = `albarán ${albRes.status}: ${(await albRes.text()).slice(0, 200)}`
+    await anotar(false, msg)
+    return jsonRes({ error: msg }, 500)
+  }
+  const alb = await albRes.json() as Albaran
+  const fallo = async (msg: string, status: number) => {
+    await anotar(false, msg)
+    await writeLog({ pedido_id: pedidoId, source: 'manual', status, ok: false, error_msg: `nave: ${msg}` })
+    return jsonRes({ error: msg }, status)
+  }
+  // Solo pedidos que se reparten hoy o mañana: nunca reescribir documentos antiguos.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(alb.fecha_pedido ?? '')) return await fallo('pedido sin fecha', 422)
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
+  const manana = new Date(`${hoy}T12:00:00Z`); manana.setUTCDate(manana.getUTCDate() + 1)
+  const reparto = new Date(`${alb.fecha_pedido}T12:00:00Z`); reparto.setUTCDate(reparto.getUTCDate() + 1)
+  const repartoIso = reparto.toISOString().slice(0, 10)
+  if (repartoIso < hoy || repartoIso > manana.toISOString().slice(0, 10)) {
+    return await fallo(`solo se pasan a Holded pedidos que se reparten hoy o mañana (este se reparte el ${repartoIso})`, 409)
+  }
+  if (!alb.holded_id) return await fallo('el pedido aún no tiene documento en Holded', 409)
+  if (alb.tipo_holded !== 'invoice' && alb.tipo_holded !== 'waybill') return await fallo(`tipo de documento desconocido: ${alb.tipo_holded}`, 422)
+  const sinPrecio = alb.lineas.filter(l => l.sin_precio && Number(l.cantidad) > 0).map(l => l.producto)
+  if (sinPrecio.length) return await fallo(`sin precio: ${sinPrecio.join(', ')}`, 422)
+
+  const items = itemsDesdeAlbaran(alb)
+  const url = `${HOLDED_BASE}/${alb.tipo_holded}/${alb.holded_id}`
+  const put = await fetch(url, {
+    method: 'PUT',
+    headers: { key: HOLDED_KEY, accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify({ items }),
+  })
+  const putTxt = await put.text()
+  if (!put.ok) return await fallo(`Holded ${put.status}: ${putTxt.slice(0, 300)}`, 502)
+
+  const get = await fetch(url, { headers: { key: HOLDED_KEY, accept: 'application/json' } })
+  const doc = get.ok ? await get.json() as { subtotal?: number; tax?: number; products?: unknown[] } : {}
+  const base = Math.round(Number(doc.subtotal ?? NaN) * 100) / 100
+  const cuota = Math.round(Number(doc.tax ?? NaN) * 100) / 100
+  const cuadra = base === Number(alb.base) && cuota === Number(alb.cuota) && (doc.products?.length ?? -1) === items.length
+  const detalle = cuadra ? null : `Holded quedó con base ${base} e IVA ${cuota} (${doc.products?.length ?? '?'} líneas); el albarán dice ${alb.base} y ${alb.cuota} (${items.length} líneas)`
+  await anotar(cuadra, detalle)
+  await writeLog({
+    pedido_id: pedidoId, source: 'manual', status: put.status, ok: cuadra,
+    doc_type: alb.tipo_holded, holded_id: alb.holded_id, error_msg: detalle ? `nave: ${detalle}` : null,
+    request_body: { items }, response_body: { put: putTxt.slice(0, 500), subtotal: doc.subtotal, tax: doc.tax },
+  })
+  return jsonRes({ ok: cuadra, base, cuota, detalle }, cuadra ? 200 : 409)
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
-  const auth = await checkAuth(req, { allowedRoles: ['admin_full', 'admin_op', 'responsable'] })
+  let body: { pedido_id?: string; dry_run?: boolean; auto?: boolean; sincronizar?: boolean } = {}
+  try { body = await req.json() } catch { /* */ }
+  // Pasar a Holded lo pesado en la nave lo pueden pedir todos los trabajadores.
+  const auth = await checkAuth(req, {
+    allowedRoles: body.sincronizar === true
+      ? ['admin_full', 'admin_op', 'responsable', 'empleado']
+      : ['admin_full', 'admin_op', 'responsable'],
+  })
   if (!auth.ok) return jsonRes({ error: auth.msg }, auth.status)
   if (!HOLDED_KEY) return jsonRes({ error: 'HOLDED_API_KEY no configurada' }, 500)
-
-  let body: { pedido_id?: string; dry_run?: boolean; auto?: boolean } = {}
-  try { body = await req.json() } catch { /* */ }
   if (!body.pedido_id) return jsonRes({ error: 'falta pedido_id' }, 400)
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.pedido_id)) return jsonRes({ error: 'pedido_id no válido' }, 400)
+  // Un solo sistema: con la emisión propia encendida, a Holded no va nada.
+  const ajuste = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?key=eq.facturacion_emision_propia_enabled&select=value`, { headers: dbHeaders })
+  if (!ajuste.ok) return jsonRes({ error: `leer ajuste de emisión ${ajuste.status}` }, 500)
+  if ((await ajuste.json() as Array<{ value: string | null }>)[0]?.value?.toLowerCase() === 'true') {
+    return jsonRes({ error: 'La facturación es de AbocadosOS: este pedido no se envía a Holded' }, 409)
+  }
+  if (body.sincronizar === true) return await sincronizarNave(body.pedido_id)
   const dryRun = body.dry_run === true
   const auto   = body.auto === true
   const source: 'trigger' | 'manual' = auto ? 'trigger' : 'manual'
@@ -357,11 +452,24 @@ Deno.serve(async (req) => {
 
   let rpcRes: Response
   try {
-    rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/pedidos_wa_resolver_completo`, {
-      method: 'POST',
-      headers: dbHeaders,
-      body: JSON.stringify({ p_pedido_id: body.pedido_id }),
-    })
+    // Only retry admission to the price calculation, never a Holded POST.
+    // Two transaction-scoped slots prevent a batch exhausting the DB timeout.
+    for (let attempt = 0; ; attempt++) {
+      rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/pedidos_wa_resolver_holded`, {
+        method: 'POST',
+        headers: dbHeaders,
+        body: JSON.stringify({ p_pedido_id: body.pedido_id }),
+      })
+      if (rpcRes.ok) break
+      const failure = await rpcRes.clone().json().catch(() => null) as { code?: string } | null
+      if (failure?.code !== '55P03') break
+      if (attempt >= 23) {
+        const msg = 'Cálculo de precios ocupado; pendiente del siguiente reintento automático'
+        if (!dryRun) await writeLog({ pedido_id: pedidoId, source, status: 503, ok: false, error_msg: msg })
+        return jsonRes({ error: msg }, 503)
+      }
+      await new Promise(resolve => setTimeout(resolve, 500 + Math.random() * 500))
+    }
   } catch (e) {
     const msg = `No se pudieron resolver los precios: ${e instanceof Error ? e.message : String(e)}`
     if (!dryRun) await writeLog({ pedido_id: pedidoId, source, status: 502, ok: false, error_msg: msg })

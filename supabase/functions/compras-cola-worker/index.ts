@@ -93,6 +93,8 @@ type Trabajo = {
   storage_path: string
   compra_id: string | null
   created_by: string | null
+  /** Llega por correo de un proveedor concreto: si el PDF es de otro, no se guarda. */
+  solo_proveedor?: string | null
 }
 
 type Linea = {
@@ -247,7 +249,7 @@ const euros = (n: number) =>
 // ─── Un trabajo ──────────────────────────────────────────────────────────────
 
 async function subirAHolded(t: Trabajo, compraId: string) {
-  await patchTrabajo(t.id, { estado: 'subiendo', detalle: 'Subiendo a Holded…' })
+  await patchTrabajo(t.id, { estado: 'subiendo', detalle: 'Contabilizando…' })
   const { status, data } = await invocar<{
     ok?: boolean; holded_purchase_id?: string; holded_purchase_num?: string | null
     error?: string; detail?: string; warning?: string
@@ -267,7 +269,7 @@ async function subirAHolded(t: Trabajo, compraId: string) {
   }
   await patchTrabajo(t.id, {
     estado: 'error',
-    detalle: `Holded: ${data.error ?? status}${data.detail ? ` — ${String(data.detail).slice(0, 200)}` : ''}`,
+    detalle: `No se contabilizó: ${data.error ?? status}${data.detail ? ` — ${String(data.detail).slice(0, 200)}` : ''}`,
   })
 }
 
@@ -294,6 +296,16 @@ async function procesar(t: Trabajo) {
     throw new Error((parsed as { error?: string })?.error ?? 'Respuesta vacía del parser')
   }
   const extr = repararLineas(parsed)
+
+  if (t.solo_proveedor && extr.proveedor_detectado !== t.solo_proveedor) {
+    await patchTrabajo(t.id, {
+      estado: 'revisar',
+      proveedor: extr.proveedor_nombre ?? null,
+      num_factura: (extr.num_factura ?? '').trim() || null,
+      detalle: `Llegó por correo como ${t.solo_proveedor} pero el PDF parece de ${extr.proveedor_nombre || 'otro proveedor'} — no se ha guardado; súbelo a mano si toca`,
+    })
+    return
+  }
 
   let holdedId: string | null = PROVEEDOR_HOLDED_ID[extr.proveedor_detectado] ?? null
   let proveedorNombre = extr.proveedor_nombre
@@ -406,7 +418,7 @@ async function procesar(t: Trabajo) {
   }
 
   const bloqueo = !holdedId
-    ? 'Guardada sin proveedor Holded — enlázalo abajo y súbela a mano'
+    ? 'Guardada sin proveedor — enlázalo abajo y contabilízala a mano'
     : !numFactura
     ? 'Guardada sin nº de factura — complétalo antes de subirla'
     : desv > TOLERANCIA_DESVIACION

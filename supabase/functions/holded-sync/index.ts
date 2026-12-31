@@ -155,6 +155,17 @@ async function getHoldedList(url: string, label: string): Promise<unknown[]> {
   }
 }
 
+// Desde el 1-1-2027 se factura y se compra en AbocadosOS. Con el interruptor encendido, Holded solo
+// vale para lo de antes: lo que alguien cree allí con fecha posterior contaría dos veces.
+const PRIMER_DIA_PROPIO = '2027-01-01'
+async function emisionPropiaActiva(): Promise<boolean> {
+  const res = await fetchWithTimeout(`${SUPABASE_URL}/rest/v1/rpc/facturacion_emision_propia_activa`, { method: 'POST', headers: dbHeaders, body: '{}' })
+  if (res.status === 404) return false // aún sin instalar
+  // Sin saberlo no se sigue: mejor una pasada menos que facturas repetidas.
+  if (!res.ok) throw new Error(`emisión propia ${res.status}: ${(await res.text()).slice(0, 200)}`)
+  return await res.json() === true
+}
+
 async function fetchHolded(doc: DocType, starttmp: number, endtmp: number): Promise<HoldedDoc[]> {
   const url = `${HOLDED_BASE}/${doc}?starttmp=${starttmp}&endtmp=${endtmp}&sort=created-desc`
   const data = await getHoldedList(url, doc)
@@ -357,7 +368,10 @@ Deno.serve(async (req) => {
   // IDs de compras ya procesadas en el pase con rango de fechas
   const processedFacIds = new Set<string>()
 
+  const ignorados = new Set<string>()
+
   try {
+    const propia = await emisionPropiaActiva()
     for (const [a, b] of chunkRange(start, end, 30)) {
       const starttmp = Math.floor(a.getTime() / 1000)
       const endtmp = Math.floor(b.getTime() / 1000)
@@ -367,6 +381,11 @@ Deno.serve(async (req) => {
         let docs: HoldedDoc[]
         try { docs = await fetchHolded(docType, starttmp, endtmp) }
         catch (e) { errors.push(e instanceof Error ? e.message : String(e)); continue }
+        if (propia) docs = docs.filter(d => {
+          const fuera = (unixToDate(d.date) ?? PRIMER_DIA_PROPIO) >= PRIMER_DIA_PROPIO
+          if (fuera) ignorados.add(d.docNumber || d.id)
+          return !fuera
+        })
         if (docs.length === 0) continue
 
         // Contactos (dedup por id)
@@ -469,7 +488,7 @@ Deno.serve(async (req) => {
     // Holded excluye borradores del endpoint con starttmp/endtmp.
     // Llamando sin rango obtenemos los 500 más recientes (created-desc),
     // que incluye borradores del día aunque no tengan fecha confirmada.
-    for (const draftType of ['purchase', 'purchaserefund'] as DocType[]) {
+    for (const draftType of (propia ? [] : ['purchase', 'purchaserefund']) as DocType[]) {
       let draftDocs: HoldedDoc[]
       try {
         draftDocs = await fetchHoldedLatest(draftType)
@@ -551,6 +570,17 @@ Deno.serve(async (req) => {
       } catch (e) { errors.push(e instanceof Error ? e.message : String(e)) }
     }
 
+    // Lo creado en Holded después del cambio no cuenta, pero no puede pasar en silencio. Un aviso por cada lista distinta.
+    if (ignorados.size) {
+      try {
+        const cuerpo = `No cuentan en AbocadosOS: ${[...ignorados].sort().slice(0, 20).join(', ')}. Desde el 1 de enero se factura y se compra aquí: hazlo en AbocadosOS y bórralo en Holded.`
+        const ya = await fetchWithTimeout(`${SUPABASE_URL}/rest/v1/notificaciones?select=id&tipo=eq.holded_fuera&cuerpo=eq.${encodeURIComponent(cuerpo)}&limit=1`, { headers: dbHeaders })
+        if (ya.ok && !(await ya.json()).length) {
+          await pgInsert('notificaciones', [{ audience: 'admin', tipo: 'holded_fuera', titulo: 'Hay documentos de 2027 en Holded', cuerpo }])
+        }
+      } catch (e) { console.error(`[holded-sync] aviso: ${e instanceof Error ? e.message : String(e)}`) }
+    }
+
     const ok = errors.length === 0
     if (logId !== null) {
       await pgUpdate('manager_holded_sync', logId, {
@@ -566,7 +596,7 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({
       ok, log_id: logId, ventas, compras, contactos: contactosSet.size, lineas: lineasCount,
-      errors: errors.slice(0, 10),
+      ignorados: [...ignorados], errors: errors.slice(0, 10),
     }), { headers: { ...cors, 'content-type': 'application/json' } })
 
   } catch (e) {

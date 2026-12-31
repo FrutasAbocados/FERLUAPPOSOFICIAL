@@ -14,13 +14,15 @@ import {
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { euros } from '@/shared/lib/format'
+import { errorMessage } from '@/shared/lib/errors'
 import { toast } from '@/shared/lib/toast'
+import { FacturasPendientes } from '@/modules/cash/components/FacturasPendientes'
 import { ClienteBuscador } from '@/modules/cash/components/ClienteBuscador'
 import { ClienteNombreInput } from '@/modules/cash/components/ClienteNombreInput'
 import { getUltimaFacturaImporte, pagoSiAbono } from '@/modules/cash/lib/repartos-queries'
 import type { ContactoOpt, FormaPago, GastoMetodo, GastoTipo } from '@/modules/cash/lib/repartos-types'
 import type { EmpleadoPropio } from '../lib/useEmpleadoPropio'
-import { useEnviarCierre, useMiCierre } from '../lib/cierre-propio-queries'
+import { pedirCorreccionCierre, useCierrePrehecho, useEnviarCierre, useMiCierre, type EntregaPrehecha } from '../lib/cierre-propio-queries'
 
 const newKey = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -31,10 +33,14 @@ type RepartoUI = {
   _key: string
   contact_id: string | null
   contact_nombre: string
-  forma_pago: FormaPago
+  /** null = prehecho, falta que el repartidor elija. */
+  forma_pago: FormaPago | null
   importe: number | ''
   cobro_anterior: boolean
   incidencia_texto: string
+  facturas_cobradas?: string[] | null
+  _habitual?: FormaPago | null
+  _numero?: string | null
   _incAbierta?: boolean
   _loading?: boolean
 }
@@ -46,6 +52,20 @@ type GastoUI = {
   importe: number | ''
   metodo_pago: GastoMetodo
 }
+
+const desdePedido = (e: EntregaPrehecha): RepartoUI => ({
+  _key: newKey(),
+  contact_id: e.contact_id,
+  contact_nombre: e.contact_nombre,
+  forma_pago: null,
+  importe: e.importe ?? '',
+  cobro_anterior: false,
+  incidencia_texto: '',
+  _habitual: e.habitual,
+  _numero: e.numero_documento,
+})
+const mismaEntrega = (r: RepartoUI, e: EntregaPrehecha) =>
+  !r.cobro_anterior && (r.contact_id ? r.contact_id === e.contact_id : r.contact_nombre === e.contact_nombre) && Math.abs(Number(r.importe) - Number(e.importe)) < 0.02
 
 const GASTO_TIPOS: { tipo: GastoTipo; label: string; emoji: string }[] = [
   { tipo: 'gasolina', label: 'Gasolina', emoji: '⛽' },
@@ -61,6 +81,7 @@ const GASTO_METODOS: { metodo: GastoMetodo; label: string }[] = [
 export function EmpleadoCierreView({ empleado }: { empleado: EmpleadoPropio }) {
   const [fecha, setFecha] = useState<string>(() => format(new Date(), 'yyyy-MM-dd'))
   const mi = useMiCierre(empleado.id, fecha)
+  const pre = useCierrePrehecho(fecha)
   const yaRevisado = mi.data?.jornada.revisado === true
 
   return (
@@ -75,7 +96,7 @@ export function EmpleadoCierreView({ empleado }: { empleado: EmpleadoPropio }) {
         </div>
       </header>
 
-      {mi.isLoading ? (
+      {mi.isLoading || pre.isLoading ? (
         <div className="flex items-center justify-center gap-2 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] p-12 text-sm text-[var(--color-ink-3)]">
           <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
         </div>
@@ -87,6 +108,7 @@ export function EmpleadoCierreView({ empleado }: { empleado: EmpleadoPropio }) {
           fecha={fecha}
           setFecha={setFecha}
           initial={mi.data}
+          prehecho={pre.data ?? []}
         />
       )}
     </div>
@@ -94,13 +116,31 @@ export function EmpleadoCierreView({ empleado }: { empleado: EmpleadoPropio }) {
 }
 
 function RevisadoBanner({ fecha, setFecha }: { fecha: string; setFecha: (f: string) => void }) {
+  const [texto, setTexto] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  async function pedir() {
+    setEnviando(true)
+    try {
+      await pedirCorreccionCierre(fecha, texto)
+      setTexto('')
+      toast({ title: 'Enviado a administración', variant: 'success' })
+    } catch (e) {
+      toast({ title: 'No se ha enviado: prueba otra vez', description: errorMessage(e), variant: 'error' })
+    } finally {
+      setEnviando(false)
+    }
+  }
   return (
     <div className="space-y-4">
       <FechaPicker fecha={fecha} setFecha={setFecha} />
       <div className="flex flex-col items-center gap-2 rounded-[var(--radius-lg)] border border-[var(--mint)]/30 bg-[var(--mint)]/10 p-8 text-center">
         <CheckCircle2 className="h-8 w-8 text-[var(--mint)]" />
         <p className="text-sm font-semibold text-[var(--color-ink)]">Cierre revisado por administración</p>
-        <p className="text-xs text-[var(--color-ink-3)]">Ya no se puede modificar. Si hay un error, avisa a Álvaro.</p>
+        <p className="text-xs text-[var(--color-ink-3)]">¿Hay algo mal? Escríbelo y administración lo cambia.</p>
+        <textarea aria-label="Qué hay que cambiar" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} rows={3}
+          placeholder="Ej.: Bar Pepe pagó en tarjeta, no en efectivo"
+          className="w-full rounded-md border border-[var(--color-border)] bg-[var(--surface)] p-2 text-sm text-[var(--color-ink)]" />
+        <Button type="button" onClick={() => void pedir()} disabled={!texto.trim() || enviando}>Pedir el cambio</Button>
       </div>
     </div>
   )
@@ -118,16 +158,19 @@ function CierreForm({
   fecha,
   setFecha,
   initial,
+  prehecho,
 }: {
   fecha: string
   setFecha: (f: string) => void
   initial: ReturnType<typeof useMiCierre>['data']
+  prehecho: EntregaPrehecha[]
 }) {
   const enviar = useEnviarCierre()
 
   const [notas, setNotas] = useState(initial?.jornada.notas ?? '')
+  const pesados = prehecho.filter((e) => e.pesado)
   const [repartos, setRepartos] = useState<RepartoUI[]>(() =>
-    (initial?.lineas ?? []).map((l) => ({
+    !initial ? pesados.map(desdePedido) : initial.lineas.map((l) => ({
       _key: l.id,
       contact_id: l.contact_id,
       contact_nombre: l.contact_nombre,
@@ -135,6 +178,7 @@ function CierreForm({
       importe: Number(l.importe),
       cobro_anterior: l.cobro_anterior,
       incidencia_texto: l.incidencia_texto ?? '',
+      facturas_cobradas: l.facturas_cobradas,
       _incAbierta: !!l.incidencia_texto,
     })),
   )
@@ -232,9 +276,25 @@ function CierreForm({
   )
 
   const enviado = !!initial?.jornada.enviado_at
+  const sinElegir = repartos.filter((r) => !r.forma_pago).length
+  const conHabitual = repartos.some((r) => !r.forma_pago && r._habitual)
+  // Dos entregas iguales al mismo cliente son dos: cada línea del cierre solo tapa un pedido.
+  const faltan = (() => {
+    const libres = [...repartos]
+    return pesados.filter((e) => {
+      const i = libres.findIndex((r) => (r._numero ? r._numero === e.numero_documento : mismaEntrega(r, e)))
+      if (i >= 0) libres.splice(i, 1)
+      return i < 0
+    })
+  })()
+  const sinPesar = prehecho.filter((e) => !e.pesado)
   const cargandoImportes = repartos.some((reparto) => reparto._loading)
 
   const submit = async () => {
+    if (sinElegir > 0) {
+      toast({ title: `Falta la forma de pago de ${sinElegir}`, description: repartos.filter((r) => !r.forma_pago).map((r) => r.contact_nombre).join(', '), variant: 'error' })
+      return
+    }
     try {
       await enviar.mutateAsync({
         fecha,
@@ -249,10 +309,11 @@ function CierreForm({
             contact_id: r.contact_id,
             contact_nombre: r.contact_nombre.trim(),
             importe: r.importe === '' ? 0 : Number(r.importe),
-            forma_pago: r.forma_pago,
+            forma_pago: r.forma_pago ?? 'efectivo',
             orden: i,
             cobro_anterior: r.cobro_anterior,
             incidencia_texto: r.incidencia_texto.trim() || null,
+            ...(r.cobro_anterior && r.facturas_cobradas?.length ? { facturas_cobradas: r.facturas_cobradas } : {}),
           })),
         gastos: gastos
           .filter((g) => Number(g.importe || 0) > 0)
@@ -266,17 +327,30 @@ function CierreForm({
       })
       toast({ title: '✅ Cierre enviado', description: 'Pendiente de revisión por administración.', variant: 'success' })
     } catch (err) {
-      toast({ title: 'No se pudo enviar el cierre', description: err instanceof Error ? err.message : '', variant: 'error' })
+      toast({ title: 'No se pudo enviar el cierre', description: errorMessage(err), variant: 'error' })
     }
   }
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-36 md:pb-4">
       <Section icon={<ClipboardCheck className="h-4 w-4" />} title="Fecha del cierre" subtitle="Por defecto, hoy">
         <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="w-44" />
       </Section>
 
       <Section icon={<Truck className="h-4 w-4" />} title="Repartos del día" subtitle="Cada entrega realizada">
+        {conHabitual && (
+          <Button type="button" variant="secondary" className="mb-2 w-full" onClick={() => setRepartos((p) => p.map((x) => (x.forma_pago || !x._habitual ? x : { ...x, forma_pago: x._habitual })))}>
+            Todos como la última vez
+          </Button>
+        )}
+        {faltan.length > 0 && (
+          <Button type="button" variant="ghost" className="mb-2 w-full border border-dashed border-[var(--color-border)]" onClick={() => setRepartos((p) => [...p, ...faltan.map(desdePedido)])}>
+            <Plus className="mr-1 h-4 w-4" /> Traer {faltan.length} {faltan.length === 1 ? 'pedido tuyo' : 'pedidos tuyos'} de hoy
+          </Button>
+        )}
+        {sinPesar.length > 0 && (
+          <p className="mb-2 text-xs text-[var(--amber)]">Sin confirmar en Pedidos: {sinPesar.map((e) => e.contact_nombre).join(', ')}</p>
+        )}
         <ClienteBuscador onSelect={addReparto} />
         {repartos.length === 0 ? (
           <div className="mt-2">
@@ -345,15 +419,26 @@ function CierreForm({
                     />
                   )}
                 </div>
+                {!r.forma_pago && (
+                  <p className="mt-1.5 text-xs text-[var(--amber)]">Elige cómo paga{r._habitual ? ` · la última vez, ${r._habitual}` : ''}</p>
+                )}
                 <label className="mt-2 flex items-center gap-2 text-xs text-[var(--color-ink-2)]">
                   <input
                     type="checkbox"
                     checked={r.cobro_anterior}
-                    onChange={(e) => setRepartos((p) => p.map((x) => (x._key === r._key ? { ...x, cobro_anterior: e.target.checked } : x)))}
+                    onChange={(e) => setRepartos((p) => p.map((x) => (x._key === r._key ? { ...x, cobro_anterior: e.target.checked, facturas_cobradas: null } : x)))}
                     className="h-4 w-4 accent-[var(--color-warn)]"
                   />
                   Cobro de un día anterior (no es reparto de hoy)
                 </label>
+                {r.cobro_anterior && (
+                  <FacturasPendientes
+                    key={r.contact_id}
+                    contactId={r.contact_id}
+                    elegidas={r.facturas_cobradas ?? []}
+                    onChange={(numeros, suma) => setRepartos((p) => p.map((x) => (x._key === r._key ? { ...x, facturas_cobradas: numeros, importe: suma } : x)))}
+                  />
+                )}
                 {r._incAbierta && (
                   <div className="mt-2">
                     <p className="mb-1 text-xs font-semibold text-[var(--coral)]">Incidencia con este cliente</p>
@@ -474,10 +559,10 @@ function CierreForm({
       </Section>
 
       {/* Barra de envío fija */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-bg)]/95 p-3 backdrop-blur md:static md:rounded-[var(--radius-lg)] md:border md:bg-transparent">
+      <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-20 border-t border-[var(--color-border)] bg-[var(--color-bg)]/95 p-3 backdrop-blur md:static md:rounded-[var(--radius-lg)] md:border md:bg-transparent">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <span className="text-xs text-[var(--color-ink-3)]">
-            {enviado ? '✓ Ya enviado — puedes corregir y reenviar' : 'Aún no enviado'}
+            {sinElegir > 0 ? `Falta la forma de pago de ${sinElegir}` : enviado ? '✓ Ya enviado — puedes corregir y reenviar' : 'Aún no enviado'}
           </span>
           <Button type="button" onClick={submit} disabled={enviar.isPending || cargandoImportes}>
             {enviar.isPending || cargandoImportes ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-1 h-4 w-4" />}
@@ -528,7 +613,7 @@ function ImporteInput({ value, onChange, full, permitirNegativo }: { value: numb
         value={value}
         onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
         placeholder="0,00"
-        className="pl-6 text-right tabular-nums"
+        className="pl-6 pr-2 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
       />
     </div>
   )

@@ -1,0 +1,20 @@
+reset test.uid;
+insert into pedidos_wa_productos_holded(producto_normalizado,holded_product_id,holded_product_name) values ('mango r','mr','MANGO RARO KG') on conflict do nothing;
+insert into manager_facturas(id,tipo,fecha) select 'raro'||i,'VENTA',current_date from generate_series(1,7) i;
+insert into pedidos_wa(id,fecha,estado,cliente_id,holded_invoice_id) select ('00000000-0000-0000-0000-00000000f00'||i)::uuid,current_date-1,'confirmado','00000000-0000-0000-0000-0000000000d9','raro'||i from generate_series(1,7) i;
+insert into pedidos_wa_lineas(pedido_id,orden,producto_normalizado,cantidad,unidad) select id,1,'Mango r',4,'unidad' from pedidos_wa where holded_invoice_id like 'raro%';
+insert into manager_lineas(id,factura_id,tipo,fecha,nombre,units,price) select 'rl'||i,'raro'||i,'VENTA',current_date,'MANGO RARO KG',case when i=7 then 6 else 2 end,3 from generate_series(1,7) i;
+do $$ begin
+ perform pedidos_wa_pesos_habituales_recalcular();
+ assert (select normal=0.5 and maximo=6 and muestras=7 from pedidos_wa_pesos_habituales where producto_key='mango raro kg' and unidad='unidad'), 'mediana: un error no la mueve';
+ assert (pedidos_wa_nave_habitual('Mango r','unidad')->>'normal')::numeric=0.5 and pedidos_wa_nave_habitual('Mango r','unidad')->>'medida'='kg';
+ assert (pedidos_wa_nave_habitual('Mango r','kg')->>'normal')::numeric=1, 'kilo por kilo';
+ assert pedidos_wa_nave_habitual('Mango r','caja')->>'normal' is null and pedidos_wa_nave_habitual('Desconocido','unidad')->>'normal' is null, 'sin datos no avisa';
+ perform set_config('test.uid','00000000-0000-0000-0000-00000000000a',false);
+ assert (select bool_and(l ? 'habitual') from jsonb_array_elements(pedidos_wa_nave_listar(current_date)) p, jsonb_array_elements(p->'lineas') l), 'llega a la pantalla';
+end $$;
+reset test.uid;
+delete from facturacion_borradores where pedido_wa_id in (select id from pedidos_wa where holded_invoice_id like 'raro%');
+delete from pedidos_wa where holded_invoice_id like 'raro%';
+delete from manager_facturas where id like 'raro%';
+select 'raro ok';

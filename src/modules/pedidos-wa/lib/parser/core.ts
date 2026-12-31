@@ -1,5 +1,5 @@
 import type { Unidad } from '../types'
-import { PATRON_LINEA, normalizarUnidad, parseCantidad } from './regex'
+import { PATRON_LINEA, normalizarUnidad, parseCantidad } from './regex.ts'
 
 export type LineaParseadaCore = {
   cantidad: number

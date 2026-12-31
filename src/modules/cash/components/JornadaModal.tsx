@@ -20,6 +20,7 @@ import {
   useRevisarCierre,
   useVolcarDeudaCierre,
 } from '../lib/repartos-queries'
+import { FacturasPendientes } from './FacturasPendientes'
 import { ClienteBuscador } from './ClienteBuscador'
 import { ClienteNombreInput } from './ClienteNombreInput'
 import type {
@@ -124,6 +125,7 @@ function JornadaForm({
       orden: l.orden,
       cobro_anterior: l.cobro_anterior,
       incidencia_texto: l.incidencia_texto,
+      facturas_cobradas: l.facturas_cobradas,
     })),
   )
   // Líneas con el cuadro de incidencia desplegado (las que ya traen texto, abiertas).
@@ -300,6 +302,7 @@ function JornadaForm({
         orden: i,
         cobro_anterior: l.cobro_anterior,
         incidencia_texto: l.incidencia_texto ?? null,
+        facturas_cobradas: l.facturas_cobradas ?? null,
       })),
     })
     await guardarGastos.mutateAsync({ jornadaId: id, gastos: gastosPayload() })
@@ -478,7 +481,7 @@ function JornadaForm({
                     </select>
                     <button
                       type="button"
-                      onClick={() => updLinea(l._key, { cobro_anterior: !l.cobro_anterior })}
+                      onClick={() => updLinea(l._key, { cobro_anterior: !l.cobro_anterior, facturas_cobradas: null })}
                       aria-pressed={l.cobro_anterior}
                       title="Cobro de una entrega de otro día: entra en caja, no cuenta como reparto"
                       className={`h-8 rounded-[var(--radius-md)] border px-2 text-[11px] font-semibold transition-colors ${
@@ -512,6 +515,16 @@ function JornadaForm({
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
+                    {l.cobro_anterior && (
+                      <div className="col-span-full">
+                        <FacturasPendientes
+                          key={l.contact_id}
+                          contactId={l.contact_id}
+                          elegidas={l.facturas_cobradas ?? []}
+                          onChange={(numeros, suma) => updLinea(l._key, { facturas_cobradas: numeros, importe: suma })}
+                        />
+                      </div>
+                    )}
                     {incAbiertas.has(l._key) && (
                       <textarea
                         value={l.incidencia_texto ?? ''}

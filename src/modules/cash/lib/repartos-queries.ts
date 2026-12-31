@@ -440,6 +440,7 @@ export function useGuardarLineas() {
         .eq('jornada_id', jornadaId)
       if (errDel) throw errDel
       if (lineas.length > 0) {
+        const conFacturas = lineas.some((l) => l.facturas_cobradas?.length)
         const rows = lineas.map((l, i) => ({
           jornada_id: jornadaId,
           contact_id: l.contact_id,
@@ -449,6 +450,7 @@ export function useGuardarLineas() {
           orden: i,
           cobro_anterior: l.cobro_anterior,
           incidencia_texto: l.incidencia_texto?.trim() || null,
+          ...(conFacturas ? { facturas_cobradas: l.cobro_anterior && l.facturas_cobradas?.length ? l.facturas_cobradas : null } : {}),
         }))
         const { error: errIns } = await supabase.from('repartos_jornada_lineas').insert(rows)
         if (errIns) throw errIns

@@ -26,6 +26,8 @@ import { euros } from '@/shared/lib/format'
 import { toast } from '@/shared/lib/toast'
 import { cn } from '@/shared/lib/utils'
 import { prepararFoto, type FotoPreparada } from '../lib/imagen'
+import { useEmisionPropiaActiva } from '../lib/nave'
+import { NuevoContacto } from './NuevoContacto'
 import {
   parsearFacturaProveedor,
   parsearFacturaProveedorFotos,
@@ -102,6 +104,7 @@ export function Compras() {
   const guardar = useGuardarCompra()
   const eliminar = useEliminarCompra()
   const subir    = useSubirCompraAHolded()
+  const propia   = useEmisionPropiaActiva().data === true
 
   const [borrador, setBorrador] = useState<Borrador | null>(null)
   const [pdfOriginal, setPdfOriginal] = useState<File | null>(null)
@@ -132,6 +135,17 @@ export function Compras() {
     } catch (e) {
       const msg = mensajeError(e)
       setModalSubir({ compra: c, preview: null, cargandoPreview: false, errorPreview: msg })
+    }
+  }
+
+  // Sin Holded no hay nada que previsualizar: se contabiliza tal como está guardada.
+  const contabilizar = async (c: CompraConLineas) => {
+    if (!(await confirm({ title: '¿Contabilizar esta compra?', description: `${c.proveedor_nombre} · ${c.num_factura} · ${euros(Number(c.total))}`, confirmLabel: 'Contabilizar' }))) return
+    try {
+      await subir.mutateAsync({ compra_id: c.id, dry_run: false })
+      toast({ title: 'Compra contabilizada', description: c.num_factura })
+    } catch (e) {
+      toast({ title: 'No se contabilizó', description: mensajeError(e), variant: 'error' })
     }
   }
 
@@ -323,9 +337,9 @@ export function Compras() {
     // (solo holded-sync escribe ahí) y por tanto no afecta al coste ni al margen.
     if (!borrador.proveedor_holded_id) {
       const ok = await confirm({
-        title: '¿Guardar sin enlazar a Holded?',
+        title: propia ? '¿Guardar sin proveedor?' : '¿Guardar sin enlazar a Holded?',
         description:
-          'La factura quedará archivada con su foto, pero NO se podrá subir a Holded y no contará para el coste ni para el margen. Puedes enlazarla ahora eligiendo el proveedor.',
+          `La factura quedará archivada con su foto, pero NO se podrá ${propia ? 'contabilizar' : 'subir a Holded'} y no contará para el coste ni para el margen. Puedes enlazarla ahora eligiendo el proveedor.`,
         confirmLabel: 'Guardar sin enlazar',
       })
       if (!ok) return
@@ -359,7 +373,7 @@ export function Compras() {
       toast({
         title: 'Compra guardada',
         description: borrador.proveedor_holded_id
-          ? `${borrador.num_factura} · archivo físico guardado · súbela a Holded para que cuente en el coste`
+          ? `${borrador.num_factura} · archivo físico guardado · ${propia ? 'contabilízala' : 'súbela a Holded'} para que cuente en el coste`
           : `${borrador.num_factura} · archivo físico guardado · no cuenta para el coste`,
         variant: 'success',
       })
@@ -462,7 +476,7 @@ export function Compras() {
                 </div>
                 <div className="text-xs text-[var(--color-ink-2)]">Alcalde · Abasthosur · Agroejido</div>
                 <div className="text-[11px] text-[var(--color-ink-2)]">
-                  1 PDF → lo revisas antes de guardar · varios → se procesan solos y se suben a Holded
+                  1 PDF → lo revisas antes de guardar · varios → se procesan solos y {propia ? 'se contabilizan' : 'se suben a Holded'}
                 </div>
               </>
             )}
@@ -580,14 +594,14 @@ export function Compras() {
                   className="flex items-center justify-end gap-1 text-[10px] uppercase text-[var(--mint)]"
                   title={c.holded_purchase_num ?? c.holded_purchase_id}
                 >
-                  <CheckCircle2 className="h-3 w-3" /> Holded {c.holded_purchase_num ?? '✓'}
+                  <CheckCircle2 className="h-3 w-3" /> {c.holded_purchase_id.startsWith('aoc-') ? 'Contabilizada' : `Holded ${c.holded_purchase_num ?? '✓'}`}
                 </div>
               ) : c.proveedor_holded_id ? (
-                <div className="text-[10px] uppercase text-[var(--color-primary)]">Sin Holded</div>
+                <div className="text-[10px] uppercase text-[var(--color-primary)]">{propia ? 'Sin contabilizar' : 'Sin Holded'}</div>
               ) : (
                 <div
                   className="text-[10px] uppercase text-[var(--color-ink-2)]"
-                  title="Sin proveedor Holded: archivada, no cuenta para el coste ni el margen"
+                  title="Sin proveedor: archivada, no cuenta para el coste ni el margen"
                 >
                   Solo archivada
                 </div>
@@ -599,9 +613,10 @@ export function Compras() {
                 variant="ghost"
                 size="icon"
                 className="text-[var(--mint)] hover:bg-[var(--mint-glow)]"
-                onClick={() => abrirModalSubir(c)}
-                aria-label="Subir a Holded"
-                title="Subir a Holded"
+                disabled={subir.isPending}
+                onClick={() => void (propia ? contabilizar(c) : abrirModalSubir(c))}
+                aria-label={propia ? 'Contabilizar' : 'Subir a Holded'}
+                title={propia ? 'Contabilizar' : 'Subir a Holded'}
               >
                 <CloudUpload className="h-4 w-4" />
               </Button>
@@ -672,7 +687,7 @@ function ColaPanel({
             Tanda de facturas · {hechas}/{cola.length}
           </div>
           <div className="mt-0.5 text-xs tabular-nums text-[var(--color-ink-2)]">
-            {subidas} subidas a Holded
+            {subidas} contabilizadas
             {revisar  > 0 && <> · <span className="text-[var(--color-primary)]">{revisar} para revisar</span></>}
             {fallidas > 0 && <> · <span className="text-[var(--coral)]">{fallidas} con error</span></>}
           </div>
@@ -741,7 +756,7 @@ function ColaPanel({
       {!corriendo && revisar > 0 && (
         <div className="flex items-start gap-2 border-t border-[var(--color-border)] bg-[oklch(92%_.08_82_/_0.85)] px-3 py-2 text-xs text-[oklch(39%_.11_72)] dark:bg-[oklch(28%_.08_72_/_0.42)] dark:text-[var(--color-primary)]">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          Las marcadas «revisar» están guardadas pero NO en Holded. Corrígelas en la lista de abajo
+          Las marcadas «revisar» están guardadas pero NO contabilizadas. Corrígelas en la lista de abajo
           y súbelas con el botón <CloudUpload className="mx-0.5 inline h-3 w-3" /> de cada fila.
         </div>
       )}
@@ -762,8 +777,8 @@ function etiquetaEstado(estado: EstadoItem, holdedNum: string | null): string {
   if (estado === 'espera')    return 'En cola'
   if (estado === 'ocr')       return 'Leyendo el PDF…'
   if (estado === 'guardando') return 'Guardando la compra…'
-  if (estado === 'subiendo')  return 'Subiendo a Holded…'
-  if (estado === 'ok')        return `Subida a Holded ${holdedNum ?? ''}`.trim()
+  if (estado === 'subiendo')  return 'Contabilizando…'
+  if (estado === 'ok')        return `Contabilizada ${holdedNum ?? ''}`.trim()
   if (estado === 'cancelado') return 'Cancelada'
   return ''
 }
@@ -1035,6 +1050,7 @@ function SelectorProveedor({
   nombreDetectado: string
   onElegir: (c: ContactoHolded) => void
 }) {
+  const propia = useEmisionPropiaActiva().data === true
   const [q, setQ] = useState('')
   const [recordar, setRecordar] = useState(true)
   const resultados = useBuscarProveedores(q)
@@ -1069,7 +1085,7 @@ function SelectorProveedor({
         <AlertCircle className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
         <div>
           <span className="font-semibold text-[var(--color-ink)]">Proveedor no reconocido.</span>{' '}
-          Enlázalo a Holded para que esta compra cuente en el coste y el margen. Si lo dejas en
+          {propia ? 'Elígelo o créalo' : 'Enlázalo a Holded'} para que esta compra cuente en el coste y el margen. Si lo dejas en
           blanco, la factura se archiva pero no afecta a los números.
         </div>
       </div>
@@ -1080,7 +1096,7 @@ function SelectorProveedor({
           type="text"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar proveedor en Holded…"
+          placeholder={propia ? 'Buscar proveedor…' : 'Buscar proveedor en Holded…'}
           className="w-full rounded border border-[var(--color-border)] bg-[var(--color-surface-2)] py-1.5 pl-7 pr-2 text-sm"
         />
       </div>
@@ -1092,7 +1108,7 @@ function SelectorProveedor({
           )}
           {!resultados.isLoading && (resultados.data ?? []).length === 0 && (
             <div className="px-2 py-1.5 text-xs text-[var(--color-ink-2)]">
-              Sin resultados. Créalo antes en Holded.
+              {propia ? 'Sin resultados. Créalo aquí debajo.' : 'Sin resultados. Créalo antes en Holded.'}
             </div>
           )}
           {(resultados.data ?? []).map((c) => (
@@ -1107,6 +1123,8 @@ function SelectorProveedor({
           ))}
         </div>
       )}
+
+      {propia && <NuevoContacto nombre={nombreDetectado} onCreado={(c) => void elegir(c)} />}
 
       <label className="mt-2 flex cursor-pointer items-center gap-1.5 text-xs text-[var(--color-ink-2)]">
         <input

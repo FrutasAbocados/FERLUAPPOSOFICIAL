@@ -1,161 +1,112 @@
 import { useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
+import { Link, useLocation } from 'react-router-dom'
 import {
-  Award,
-  BarChart3,
-  CalendarClock,
-  CalendarOff,
-  ClipboardCheck,
-  ClipboardList,
-  Clock4,
-  Gift,
-  Handshake,
-  MoreHorizontal,
-  PackageX,
-  ReceiptText,
-  Scale,
-  ShieldAlert,
-  ShoppingBasket,
-  X,
+  BarChart3, CalendarClock, CalendarOff, ClipboardCheck, ClipboardList, Clock4, Contact, HandCoins, Handshake, Home, LogOut,
+  MoreHorizontal, PackageX, Scale, ScrollText, ShieldAlert, ShoppingBasket, Tags, Truck, Weight, X, type LucideIcon,
 } from 'lucide-react'
-import { INCENTIVOS_TRABAJADORES_VISIBLES, esTabIncentivos } from '../lib/features'
+import { useAuth } from '@/shared/auth/useAuth'
+import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
+import { canAccess } from '@/shared/types'
+import { useMermaActiva } from '../lib/merma-queries'
 
-export type EmpleadoTab = 'dashboard' | 'turnos' | 'puntos' | 'premios' | 'credito' | 'colab' | 'vacaciones' | 'cierre' | 'horas_extras' | 'incidencias' | 'disciplina' | 'pedidos_tarde' | 'merma' | 'faltas'
+type Entrada = { l: string; Icon: LucideIcon; to: string }
 
-const ALL_TABS = [
-  { k: 'dashboard',   l: 'Inicio',      Icon: BarChart3 },
-  { k: 'turnos',      l: 'Turnos',      Icon: CalendarClock },
-  { k: 'cierre',      l: 'Mi cierre',   Icon: ClipboardCheck },
-  { k: 'faltas',      l: 'Faltas',      Icon: PackageX },
-  { k: 'incidencias', l: 'Incidencias', Icon: ClipboardList },
-  { k: 'disciplina',  l: 'Disciplina',  Icon: ShieldAlert },
-  { k: 'puntos',      l: 'Puntos',      Icon: Award },
-  { k: 'premios',     l: 'Premios',     Icon: Gift },
-  { k: 'vacaciones',  l: 'Vacaciones',  Icon: CalendarOff },
-  { k: 'horas_extras', l: 'Horas extras', Icon: Clock4 },
-  { k: 'credito',     l: 'Crédito',     Icon: ShoppingBasket },
-  { k: 'colab',       l: 'Colab',       Icon: Handshake },
-  { k: 'pedidos_tarde', l: 'Pedidos Tarde', Icon: ReceiptText, soloRepartidorTarde: true },
-  { k: 'merma',       l: 'Merma',       Icon: Scale, soloMerma: true },
-] as const
+/**
+ * El único menú del equipo, igual en todas las pantallas: abajo en el móvil y arriba en la tableta.
+ * Fuera lo de cada día; el resto, en «Más». Lo que no se usa no sale (31-12-2026).
+ */
+export function EmpleadoNav() {
+  const { profile, signOut } = useAuth()
+  const { pathname, search } = useLocation()
+  const [abierto, setAbierto] = useState(false)
+  const { data: merma = false } = useMermaActiva()
+  const { data: emisionPropia = false } = useEmisionPropiaActiva()
+  const role = profile?.role
+  if (!role) return null
 
-// Barra inferior: las 5 primeras visibles en este orden; el resto va a «Más».
-const MOBILE_PRIORIDAD = ['dashboard', 'turnos', 'cierre', 'merma', 'faltas', 'incidencias'] as const
-const MOBILE_MAX = 5
-
-export function EmpleadoNav({
-  tab,
-  setTab,
-  showPedidosTarde = false,
-  showMerma = false,
-}: {
-  tab: EmpleadoTab
-  setTab: (t: EmpleadoTab) => void
-  showPedidosTarde?: boolean
-  showMerma?: boolean
-}) {
-  const [moreOpen, setMoreOpen] = useState(false)
-  const visibleTabs = ALL_TABS.filter(t =>
-    (!('soloRepartidorTarde' in t) || showPedidosTarde)
-    && (!('soloMerma' in t) || showMerma)
-    && (INCENTIVOS_TRABAJADORES_VISIBLES || !esTabIncentivos(t.k))
-  )
-  const mobilePrimaryKeys = new Set<string>(
-    MOBILE_PRIORIDAD.filter(k => visibleTabs.some(t => t.k === k)).slice(0, MOBILE_MAX),
-  )
-  const mobilePrimaryTabs = visibleTabs.filter(t => mobilePrimaryKeys.has(t.k))
-  const mobileMoreTabs = visibleTabs.filter(t => !mobilePrimaryKeys.has(t.k))
-  const moreActive = mobileMoreTabs.some(t => t.k === tab)
-
-  const selectTab = (nextTab: EmpleadoTab) => {
-    setTab(nextTab)
-    setMoreOpen(false)
+  // Vista previa de administración: todo se queda dentro de /trabajadores.
+  const previa = role === 'admin_full'
+  const tab = (k: string) => `/trabajadores?tab=${k}${previa ? '&preview=empleado' : ''}`
+  const conRuta = emisionPropia || previa
+  const diario: Entrada[] = [
+    { l: 'Inicio', Icon: Home, to: previa ? tab('dashboard') : '/' },
+    ...(conRuta ? [{ l: 'Ruta', Icon: Truck, to: tab('ruta') }] : []),
+    // Antes del cambio a la facturación propia, «Pedidos» es la entrada de siempre.
+    { l: 'Pedidos', Icon: Weight, to: conRuta ? tab('nave') : '/pedidos-wa' },
+    { l: 'Mi cierre', Icon: ClipboardCheck, to: tab('cierre') },
+  ]
+  const grupos: { titulo: string; entradas: Entrada[] }[] = [
+    { titulo: 'Reparto', entradas: [
+      { l: 'Incidencias', Icon: ClipboardList, to: tab('incidencias') },
+      { l: 'Faltas', Icon: PackageX, to: tab('faltas') },
+      ...(merma ? [{ l: 'Merma', Icon: Scale, to: tab('merma') }] : []),
+      { l: 'Clientes', Icon: Contact, to: '/clientes' },
+      { l: 'Precios', Icon: Tags, to: '/listado-precios' },
+      ...(!previa && canAccess('cobros', role) ? [{ l: 'Cobros', Icon: HandCoins, to: '/cobros' }] : []),
+      ...(!previa && canAccess('manager', role) ? [{ l: 'Manager', Icon: BarChart3, to: '/manager' }] : []),
+    ] },
+    { titulo: 'Lo mío', entradas: [
+      { l: 'Turnos', Icon: CalendarClock, to: tab('turnos') },
+      { l: 'Vacaciones', Icon: CalendarOff, to: tab('vacaciones') },
+      { l: 'Horas extra', Icon: Clock4, to: tab('horas_extras') },
+      { l: 'Crédito frutas', Icon: ShoppingBasket, to: tab('credito') },
+      { l: 'Comisiones', Icon: Handshake, to: tab('colab') },
+      { l: 'Disciplina', Icon: ShieldAlert, to: tab('disciplina') },
+      { l: 'Condiciones', Icon: ScrollText, to: '/condiciones' },
+    ] },
+  ]
+  const actual = new URLSearchParams(search).get('tab') ?? 'dashboard'
+  const activa = ({ to }: Entrada) => {
+    const [ruta, params] = to.split('?')
+    return pathname === ruta && (!params || new URLSearchParams(params).get('tab') === actual)
   }
+  const enMas = grupos.some((g) => g.entradas.some(activa))
+  const boton = 'emp-nav-item'
 
   return (
-    <>
-      {/* Desktop: pill tab bar */}
-      <div className="emp-desktop-nav hidden md:block">
-        <div className="ao-tabbar max-w-full overflow-x-auto no-scrollbar">
-          {visibleTabs.map(t => (
-            <button
-              key={t.k}
-              type="button"
-              onClick={() => setTab(t.k as EmpleadoTab)}
-              data-active={tab === t.k}
-              className={tab === t.k ? 'ao-tab ao-tab-active' : 'ao-tab'}
-            >
-              <t.Icon className="h-3.5 w-3.5" />
-              {t.l}
+    <nav className="emp-nav" aria-label="Menú">
+      {diario.map((e) => (
+        <Link key={e.l} to={e.to} className={`${boton}${activa(e) ? ' active' : ''}`} aria-current={activa(e) ? 'page' : undefined}>
+          <e.Icon aria-hidden />
+          <span>{e.l}</span>
+        </Link>
+      ))}
+      <Dialog.Root open={abierto} onOpenChange={setAbierto}>
+        <Dialog.Trigger className={`${boton}${enMas ? ' active' : ''}`}>
+          <MoreHorizontal aria-hidden />
+          <span>Más</span>
+        </Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
+          <Dialog.Content aria-describedby={undefined}
+            className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-y-auto rounded-t-[var(--radius-xl)] border-t border-[var(--line-2)] bg-[var(--panel)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 outline-none md:inset-x-auto md:bottom-auto md:right-4 md:top-16 md:w-96 md:rounded-[var(--radius-xl)] md:border">
+            <div className="flex items-center justify-between">
+              <Dialog.Title className="text-lg font-semibold text-[var(--ink)]">{profile?.display_name}</Dialog.Title>
+              <Dialog.Close className="grid h-11 w-11 place-items-center rounded-[var(--radius)] text-[var(--ink-dim)]" aria-label="Cerrar">
+                <X className="h-5 w-5" />
+              </Dialog.Close>
+            </div>
+            {grupos.map((g) => (
+              <section key={g.titulo} aria-label={g.titulo} className="mt-2">
+                <h2 className="mb-1.5 text-sm text-[var(--ink-mute)]">{g.titulo}</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  {g.entradas.map((e) => (
+                    <Link key={e.l} to={e.to} onClick={() => setAbierto(false)} aria-current={activa(e) ? 'page' : undefined}
+                      className={`flex min-h-12 items-center gap-2.5 rounded-[var(--radius)] border px-3 text-[15px] ${activa(e) ? 'border-[var(--mint)] text-[var(--mint)]' : 'border-[var(--line)] text-[var(--ink)]'}`}>
+                      <e.Icon className="h-5 w-5 shrink-0 text-[var(--ink-dim)]" aria-hidden />
+                      {e.l}
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            ))}
+            <button type="button" onClick={() => void signOut()} className="mt-4 flex min-h-12 w-full items-center gap-2.5 rounded-[var(--radius)] px-3 text-[15px] text-[var(--ink-dim)]">
+              <LogOut className="h-5 w-5" aria-hidden /> Cerrar sesión
             </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Mobile: fixed bottom navigation */}
-      <nav className="emp-bottom-nav md:hidden" aria-label="Navegación personal">
-        {mobilePrimaryTabs.map(t => (
-          <button
-            key={t.k}
-            type="button"
-            onClick={() => selectTab(t.k as EmpleadoTab)}
-            className={`emp-bottom-nav-item${tab === t.k ? ' active' : ''}`}
-            aria-current={tab === t.k ? 'page' : undefined}
-          >
-            <t.Icon className="h-[22px] w-[22px]" />
-            <span>{t.l}</span>
-          </button>
-        ))}
-
-        <Dialog.Root open={moreOpen} onOpenChange={setMoreOpen}>
-          <Dialog.Trigger asChild>
-            <button
-              type="button"
-              className={`emp-bottom-nav-item${moreActive ? ' active' : ''}`}
-              aria-label="Abrir más secciones"
-              aria-current={moreActive ? 'page' : undefined}
-            >
-              <MoreHorizontal className="h-[22px] w-[22px]" />
-              <span>Más</span>
-            </button>
-          </Dialog.Trigger>
-
-          <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=open]:fade-in" />
-            <Dialog.Content className="fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-50 rounded-[var(--radius-xl)] border border-[var(--line-2)] bg-[var(--panel)] p-3 shadow-2xl outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom-4 data-[state=open]:slide-in-from-bottom-4">
-              <div className="mb-2 flex items-center justify-between gap-3 px-1">
-                <Dialog.Title className="text-sm font-semibold text-[var(--ink)]">
-                  Más secciones
-                </Dialog.Title>
-                <Dialog.Close
-                  className="grid h-9 w-9 place-items-center rounded-[var(--radius)] text-[var(--ink-dim)] hover:bg-white/5 hover:text-[var(--ink)]"
-                  aria-label="Cerrar más secciones"
-                >
-                  <X className="h-4 w-4" />
-                </Dialog.Close>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {mobileMoreTabs.map(t => (
-                  <button
-                    key={t.k}
-                    type="button"
-                    onClick={() => selectTab(t.k as EmpleadoTab)}
-                    className={`flex min-h-12 items-center gap-2.5 rounded-[var(--radius)] border px-3 py-2.5 text-left text-sm transition-colors ${
-                      tab === t.k
-                        ? 'border-[var(--mint)] bg-[var(--mint-glow)] text-[var(--mint)]'
-                        : 'border-[var(--line)] bg-white/[.02] text-[var(--ink-dim)] hover:border-[var(--line-2)] hover:text-[var(--ink)]'
-                    }`}
-                    aria-current={tab === t.k ? 'page' : undefined}
-                  >
-                    <t.Icon className="h-4 w-4 shrink-0" />
-                    <span>{t.l}</span>
-                  </button>
-                ))}
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-      </nav>
-    </>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </nav>
   )
 }

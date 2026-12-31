@@ -65,7 +65,8 @@ export function Modal({
           }}
           className={`fixed left-1/2 top-2 z-50 max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] -translate-x-1/2 overflow-y-auto outline-none md:top-6 md:max-h-[calc(100dvh-3rem)] ${SIZE[size]}`}
         >
-          <div className={`ao-card w-full [overflow:clip] p-0 ${className}`}>
+          {/* Fondo opaco: ao-card deja ver lo de detrás. */}
+          <div className={`ao-card w-full [overflow:clip] p-0 ${className}`} style={{ background: 'var(--panel)' }}>
             {children}
           </div>
         </Dialog.Content>

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { PageTopbar } from '@/shared/components/PageTopbar'
 import { Coins, FileText, MessageSquareText, Package, Repeat, ShoppingCart, Truck, Users, Zap } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
+import { useEmisionPropiaActiva } from './lib/nave'
 
 const WhatsappAuto = lazy(() => import('./components/WhatsappAuto').then(m => ({ default: m.WhatsappAuto })))
 const CapturaRapida = lazy(() => import('./components/CapturaRapida').then(m => ({ default: m.CapturaRapida })))
@@ -10,6 +11,7 @@ const Compra = lazy(() => import('./components/Compra').then(m => ({ default: m.
 const Compras = lazy(() => import('./components/Compras').then(m => ({ default: m.Compras })))
 const MapeoCostes = lazy(() => import('./components/MapeoCostes').then(m => ({ default: m.MapeoCostes })))
 const HojaRuta = lazy(() => import('./components/HojaRuta').then(m => ({ default: m.HojaRuta })))
+const HojaRutaDia = lazy(() => import('./components/HojaRutaDia').then(m => ({ default: m.HojaRutaDia })))
 const ListaClientes = lazy(() => import('./components/ListaClientes').then(m => ({ default: m.ListaClientes })))
 const ListaPedidosHoy = lazy(() => import('./components/ListaPedidosHoy').then(m => ({ default: m.ListaPedidosHoy })))
 const Productos = lazy(() => import('./components/Productos').then(m => ({ default: m.Productos })))
@@ -20,6 +22,8 @@ type Tab = 'wa-auto' | 'captura' | 'hoy' | 'compra' | 'compras-prov' | 'mapeo-co
 export function PedidosWaPage() {
   // `?tab=compras-prov` llega desde la barra de la cola y la notificación.
   const [params] = useSearchParams()
+  // Con la emisión propia, la hoja de ruta se hace sola y es la misma que ven los repartidores.
+  const propia = useEmisionPropiaActiva().data === true
   const [tab, setTab] = useState<Tab>(params.get('tab') === 'compras-prov' ? 'compras-prov' : 'wa-auto')
 
   return (
@@ -72,7 +76,7 @@ export function PedidosWaPage() {
           {tab === 'compra'       && <Compra />}
           {tab === 'compras-prov' && <Compras />}
           {tab === 'mapeo-costes' && <MapeoCostes />}
-          {tab === 'ruta'         && <HojaRuta />}
+          {tab === 'ruta'         && (propia ? <HojaRutaDia /> : <HojaRuta />)}
           {tab === 'clientes'     && <ListaClientes />}
           {tab === 'productos'    && <Productos />}
           {tab === 'recurrentes'  && <Recurrentes />}

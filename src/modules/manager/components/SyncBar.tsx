@@ -5,10 +5,12 @@ import { es } from 'date-fns/locale'
 import { Button } from '@/shared/components/ui/button'
 import { useSyncManual, useUltimoSync } from '../lib/queries'
 import { toast } from '@/shared/lib/toast'
+import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
 
 export function SyncBar() {
   const ultimo = useUltimoSync()
   const sync = useSyncManual()
+  const propia = useEmisionPropiaActiva()
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000)
@@ -26,6 +28,16 @@ export function SyncBar() {
     } catch (e) {
       toast({ variant: 'error', title: 'Error de sync', description: e instanceof Error ? e.message : String(e) })
     }
+  }
+
+  // Con la facturación propia, ventas y compras entran al momento: no hay nada que esperar de Holded.
+  if (propia.data) {
+    return (
+      <div className="ao-panel px-4 py-3 text-sm text-[var(--color-ink-2)]">
+        <span className="font-medium text-[var(--color-ink)]">Datos de AbocadosOS, al momento.</span>{' '}
+        Lo anterior a 2027 viene de Holded.
+      </div>
+    )
   }
 
   const last = ultimo.data

@@ -8,6 +8,7 @@ import { CobrarModal } from './components/CobrarModal'
 import { NuevoMovimientoModal } from './components/NuevoMovimientoModal'
 import { ClienteDetalleModal } from './components/ClienteDetalleModal'
 import { DescuadresCierre } from './components/DescuadresCierre'
+import { EnReparto } from './components/EnReparto'
 import { useClientes, useMovimientosPendientes } from './lib/queries'
 import { estadoMovimiento, importePendiente } from './lib/utils'
 import type { TipoMovimiento } from './lib/types'
@@ -108,6 +109,7 @@ export function CobrosPage() {
         <div className="p-6 text-sm text-[var(--color-ink-3)]">Cargando…</div>
       ) : (
       <>
+      <EnReparto />
       <DescuadresCierre />
       {kpi && (
         <section className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">

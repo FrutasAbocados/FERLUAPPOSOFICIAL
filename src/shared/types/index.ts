@@ -8,7 +8,7 @@ export type Profile = {
   created_at: string
 }
 
-export type ModuleKey = 'manager' | 'cash' | 'trabajadores' | 'tareas' | 'turnos' | 'cobros' | 'bbdd_trabajadores' | 'rrhh' | 'nominas' | 'condiciones' | 'sueldos' | 'socios_vacaciones' | 'pedidos_wa' | 'clientes' | 'facturacion' | 'tesoreria' | 'listado_precios' | 'gestoria' | 'gastos' | 'documentacion'
+export type ModuleKey = 'manager' | 'cash' | 'trabajadores' | 'tareas' | 'turnos' | 'cobros' | 'bbdd_trabajadores' | 'nominas' | 'condiciones' | 'sueldos' | 'socios_vacaciones' | 'pedidos_wa' | 'clientes' | 'facturacion' | 'tesoreria' | 'listado_precios' | 'gestoria' | 'gastos' | 'documentacion'
 
 export const MODULE_ACCESS: Record<ModuleKey, Role[]> = {
   manager:           ['admin_full', 'admin_op', 'responsable', 'gestor_cobros'],
@@ -18,7 +18,6 @@ export const MODULE_ACCESS: Record<ModuleKey, Role[]> = {
   turnos:            ['admin_full', 'admin_op', 'responsable'],
   cobros:            ['admin_full', 'admin_op', 'responsable', 'gestor_cobros'],
   bbdd_trabajadores: ['admin_full', 'admin_op', 'responsable'],
-  rrhh:              ['admin_full', 'admin_op'],
   nominas:           ['admin_full', 'admin_op', 'responsable', 'empleado', 'gestor_cobros'],
   condiciones:       ['admin_full', 'admin_op', 'responsable', 'empleado', 'gestor_cobros'],
   sueldos:           ['admin_full', 'admin_op'],

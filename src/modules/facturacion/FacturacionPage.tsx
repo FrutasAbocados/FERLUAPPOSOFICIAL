@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
+import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
+import { DocumentosPropios } from './DocumentosPropios'
 import { RetiradaModal } from './RetiradaModal'
 import { TrazabilidadPanel } from './TrazabilidadPanel'
+import { VerifactuPanel } from './VerifactuPanel'
 import { VerifactuPruebas } from './VerifactuPruebas'
 import {
   AlertTriangle,
@@ -190,6 +193,7 @@ function Kpi({ label, value, tone = 'normal' }: { label: string; value: string; 
 
 export function FacturacionPage() {
   const query = useFacturacionBandeja()
+  const emisionPropia = useEmisionPropiaActiva().data === true
   const [search, setSearch] = useState('')
   const [estado, setEstado] = useState<EstadoFiltro>('todos')
   const [tipo, setTipo] = useState<TipoFiltro>('todos')
@@ -234,7 +238,7 @@ export function FacturacionPage() {
       <PageTopbar
         breadcrumb="OPERACIONES · FACTURACIÓN PROPIA"
         title="Facturación"
-        subtitle="Borradores en sombra, revisión fiscal y contraste con Holded"
+        subtitle={emisionPropia ? 'Facturas, albaranes y correcciones emitidas por AbocadosOS' : 'Borradores en sombra, revisión fiscal y contraste con Holded'}
         actions={(
           <div className="flex items-center gap-1.5">
             <Button variant="outline" size="sm" onClick={() => setMostrarRetirada(true)}>
@@ -250,15 +254,15 @@ export function FacturacionPage() {
       />
 
       <div className="ao-page max-w-[1600px] space-y-3 py-4 md:py-6">
-        <div className="flex items-start gap-2 rounded-[var(--radius)] border border-[var(--amber)]/35 bg-[var(--amber)]/10 px-3 py-2 text-xs text-[var(--ink-dim)]">
+        {emisionPropia ? <DocumentosPropios /> : <div className="flex items-start gap-2 rounded-[var(--radius)] border border-[var(--amber)]/35 bg-[var(--amber)]/10 px-3 py-2 text-xs text-[var(--ink-dim)]">
           <FileClock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--amber)]" />
           <div>
             <strong className="text-[var(--amber)]">MODO SOMBRA.</strong>{' '}
             Aquí no se emite ni se reserva numeración fiscal. Holded sigue siendo el documento activo mientras validamos cantidades, precios e impuestos.
           </div>
-        </div>
+        </div>}
 
-        <VerifactuPruebas />
+        {emisionPropia ? <VerifactuPanel /> : <VerifactuPruebas />}
 
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-8">
           <Kpi label="Documentos" value={String(kpis.total)} />
@@ -393,7 +397,7 @@ function totalEditable(linea: LineaEditable): number | null {
 function validarLinea(linea: LineaEditable): string | null {
   if (!linea.descripcion.trim()) return 'La descripción no puede estar vacía.'
   if (!linea.unidad.trim()) return `Falta la unidad en ${linea.descripcion}.`
-  if (!Number.isFinite(Number(linea.cantidad)) || Number(linea.cantidad) <= 0) return `Cantidad inválida en ${linea.descripcion}.`
+  if (!Number.isFinite(Number(linea.cantidad)) || Number(linea.cantidad) < 0) return `Cantidad inválida en ${linea.descripcion}.`
   if (linea.precio_unitario.trim() !== '' && (!Number.isFinite(Number(linea.precio_unitario)) || Number(linea.precio_unitario) < 0)) return `Precio inválido en ${linea.descripcion}.`
   for (const [label, value] of [['descuento', linea.descuento_pct], ['IVA', linea.iva_pct], ['recargo', linea.recargo_equivalencia_pct]]) {
     if (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100) return `${label} inválido en ${linea.descripcion}.`
@@ -845,7 +849,7 @@ function BorradorModalContent({
                       <tr key={linea.id} className={cn(dirty.has(linea.id) && 'bg-[var(--amber)]/[.06]')}>
                         <td className="px-2 py-1 text-right font-mono text-[var(--ink-mute)]">{index + 1}</td>
                         <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} value={linea.descripcion} onChange={(event) => update(linea.id, { descripcion: event.target.value })} className={cn(inputClass, 'w-full disabled:cursor-not-allowed disabled:opacity-60')} /></td>
-                        <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} type="number" step="0.001" min="0.001" value={linea.cantidad} onChange={(event) => update(linea.id, { cantidad: event.target.value })} className={cn(inputClass, 'w-full text-right tabular-nums disabled:cursor-not-allowed disabled:opacity-60')} /></td>
+                        <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} type="number" step="0.001" min="0" value={linea.cantidad} onChange={(event) => update(linea.id, { cantidad: event.target.value })} className={cn(inputClass, 'w-full text-right tabular-nums disabled:cursor-not-allowed disabled:opacity-60')} /></td>
                         <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} value={linea.unidad} onChange={(event) => update(linea.id, { unidad: event.target.value })} className={cn(inputClass, 'w-full disabled:cursor-not-allowed disabled:opacity-60')} /></td>
                         <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} type="number" step="0.000001" min="0" value={linea.precio_unitario} placeholder="Pend." onChange={(event) => update(linea.id, { precio_unitario: event.target.value })} className={cn(inputClass, 'w-full text-right tabular-nums disabled:cursor-not-allowed disabled:opacity-60', !linea.precio_unitario && 'border-[var(--coral)]/50')} /></td>
                         <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} type="number" step="0.01" min="0" max="100" value={linea.descuento_pct} onChange={(event) => update(linea.id, { descuento_pct: event.target.value })} className={cn(inputClass, 'w-full text-right tabular-nums disabled:cursor-not-allowed disabled:opacity-60')} /></td>

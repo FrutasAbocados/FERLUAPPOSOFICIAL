@@ -5,76 +5,16 @@ interface PageTopbarProps {
   actions?: React.ReactNode
 }
 
+/** En el móvil, solo el título y sus botones: la pantalla es para el trabajo. */
 export function PageTopbar({ breadcrumb, title, subtitle, actions }: PageTopbarProps) {
   return (
-    <header
-      style={{
-        padding: '28px 36px 22px',
-        borderBottom: '1px solid var(--line)',
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'space-between',
-        gap: 16,
-        minWidth: 0,
-        flexWrap: 'wrap',
-      }}
-    >
-      {/* Left: breadcrumb + title + subtitle */}
-      <div style={{ minWidth: 0 }}>
-        {breadcrumb && (
-          <div className="micro-caps" style={{ color: 'var(--ink-mute)', marginBottom: 6 }}>
-            {breadcrumb}
-          </div>
-        )}
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 32,
-            fontWeight: 500,
-            letterSpacing: '-0.025em',
-            color: 'var(--ink)',
-            lineHeight: 1.15,
-          }}
-        >
-          {title}
-        </h1>
-        {subtitle && (
-          <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ink-dim)' }}>
-            {subtitle}
-          </p>
-        )}
+    <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--line)] px-4 py-3 md:items-end md:px-9 md:pb-[22px] md:pt-7">
+      <div className="min-w-0">
+        {breadcrumb && <div className="micro-caps mb-1.5 hidden text-[var(--ink-mute)] md:block">{breadcrumb}</div>}
+        <h1 className="m-0 text-[22px] font-medium leading-tight tracking-[-0.025em] text-[var(--ink)] md:text-[32px]">{title}</h1>
+        {subtitle && <p className="mt-1 hidden text-[13px] text-[var(--ink-dim)] md:block">{subtitle}</p>}
       </div>
-
-      {/* Right cluster: module actions + connection status */}
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-        {actions}
-
-        {/* Sync status pill */}
-        <div
-          className="flex items-center gap-1.5"
-          style={{
-            padding: '6px 10px',
-            borderRadius: 'var(--radius)',
-            border: '1px solid var(--line)',
-            background: 'rgba(255,255,255,.02)',
-            fontSize: 11,
-            color: 'var(--ink-dim)',
-            fontFamily: 'var(--font-mono)',
-          }}
-        >
-          <span
-            style={{
-              width: 6, height: 6, borderRadius: '50%',
-              background: 'var(--mint)',
-              boxShadow: '0 0 8px var(--mint)',
-              display: 'inline-block',
-              animation: 'ping 1.4s ease-in-out infinite',
-              flexShrink: 0,
-            }}
-          />
-          LIVE
-        </div>
-      </div>
+      {actions && <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
     </header>
   )
 }

@@ -27,7 +27,7 @@ export function ColaComprasBarra() {
     toast({
       title: 'Tanda de facturas terminada',
       description: [
-        `${ok} subidas a Holded`,
+        `${ok} contabilizadas`,
         revisar > 0 ? `${revisar} para revisar` : null,
         fallos > 0 ? `${fallos} con error` : null,
       ].filter(Boolean).join(' · '),
