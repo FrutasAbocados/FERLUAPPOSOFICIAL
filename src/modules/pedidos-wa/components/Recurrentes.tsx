@@ -67,9 +67,9 @@ export function Recurrentes() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-medium tracking-[-0.01em] text-[var(--ink)]">Pedidos recurrentes</h2>
-          <p className="mono mt-1 text-[10px] uppercase tracking-[0.14em] text-[var(--ink-mute)]">
-            Cron diario 06:30 UTC genera los pedidos del día. Puedes adelantarlo manualmente.
+          <h2 className="text-lg font-medium tracking-[-0.01em] text-[var(--ink)]">Pedidos fijos</h2>
+          <p className="mt-1 text-xs text-[var(--ink-mute)]">
+            Se crean solos por la mañana, los días que marques. También puedes crearlos ya.
           </p>
         </div>
         <div className="flex items-center gap-2">

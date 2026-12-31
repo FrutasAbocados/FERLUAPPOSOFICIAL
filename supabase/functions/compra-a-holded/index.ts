@@ -136,11 +136,26 @@ function buildHoldedBody(c: CompraRow, lineas: CompraLineaRow[]) {
   }
 }
 
+/** null = factura Holded, seguir como siempre. Ante cualquier duda se para: nunca en los dos sitios. */
+async function registrarAqui(compraId: string): Promise<Response | null> {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/facturacion_compra_registrar`, {
+    method: 'POST', headers: dbHeaders, body: JSON.stringify({ p_compra_id: compraId }),
+  })
+  const txt = await res.text()
+  let r: { activa?: boolean; id?: string; numero?: string; code?: string; message?: string } = {}
+  try { r = JSON.parse(txt) } catch { /* */ }
+  // La base todavía no tiene la función: sistema de antes.
+  if (res.status === 404 && r.code === 'PGRST202') return null
+  if (!res.ok) return jsonRes({ error: r.message ?? `registrar compra ${res.status}` }, 422)
+  if (r.activa === false) return null
+  if (!r.id) return jsonRes({ error: 'respuesta inesperada al registrar la compra' }, 500)
+  return jsonRes({ ok: true, holded_purchase_id: r.id, holded_purchase_num: r.numero ?? null })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const auth = await checkAuthAdmin(req)
   if (!auth.ok) return jsonRes({ error: auth.msg }, auth.status)
-  if (!HOLDED_KEY) return jsonRes({ error: 'HOLDED_API_KEY no configurada' }, 500)
 
   let body: { compra_id?: string; dry_run?: boolean } = {}
   try { body = await req.json() } catch { /* */ }
@@ -164,6 +179,13 @@ Deno.serve(async (req) => {
       holded_purchase_num: compra.holded_purchase_num,
     })
   }
+
+  if (!dryRun) {
+    // Con la emisión propia encendida la compra se queda aquí y a Holded no sale nada.
+    const propia = await registrarAqui(compra.id)
+    if (propia) return propia
+  }
+  if (!HOLDED_KEY) return jsonRes({ error: 'HOLDED_API_KEY no configurada' }, 500)
 
   const linRes = await fetch(
     `${SUPABASE_URL}/rest/v1/pedidos_wa_compras_lineas?compra_id=eq.${body.compra_id}&select=orden,codigo_proveedor,descripcion,cantidad,unidad,precio_unitario,iva_pct,importe&order=orden`,

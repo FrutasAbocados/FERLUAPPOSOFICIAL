@@ -1,21 +1,22 @@
 import { test, expect } from '@playwright/test'
 import { loginAdmin } from './auth'
 
-test.describe('03 · Pedidos WA', () => {
-  test('carga la página y muestra los tabs principales', async ({ page }) => {
+// CI prueba la web publicada: antes de publicar un cambio de nombres tiene que valer con los de antes y los nuevos.
+const DIARIAS = [/WA auto|WhatsApp/, /Captura|Escribir/, /^(Hoy|Del día)$/, /Ruta/i, /^Compra$/]
+
+test.describe('03 · Pedidos', () => {
+  test('carga la página y muestra lo de cada día', async ({ page }) => {
     await loginAdmin(page)
     await page.goto('/pedidos-wa')
-
-    // Match laxo (los tabs tienen icono + texto)
-    for (const t of ['Captura', 'Hoja de ruta', 'Clientes', 'Productos', 'Recurrentes']) {
-      await expect(page.locator(`text=${t}`).first()).toBeVisible({ timeout: 15_000 })
+    for (const name of DIARIAS) {
+      await expect(page.getByRole('tab', { name }).first()).toBeVisible({ timeout: 15_000 })
     }
   })
 
-  test('tab Hoja de ruta carga sin crash', async ({ page }) => {
+  test('la hoja de ruta carga sin crash', async ({ page }) => {
     await loginAdmin(page)
     await page.goto('/pedidos-wa')
-    await page.locator('text=Hoja de ruta').first().click()
-    await expect(page.locator('body')).not.toContainText(/Algo falló|Error boundary/i)
+    await page.getByRole('tab', { name: /Ruta/i }).first().click()
+    await expect(page.locator('body')).not.toContainText(/Algo falló|Algo ha ido mal|Error boundary/i)
   })
 })

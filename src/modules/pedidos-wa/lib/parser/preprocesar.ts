@@ -1,4 +1,4 @@
-import { NOTAS_ADMIN, PATRON_SUBSECCION, SEPARADORES } from './regex'
+import { NOTAS_ADMIN, PATRON_SUBSECCION, SEPARADORES } from './regex.ts'
 
 export type Seccion = { nombre: string | null; lineas: string[] }
 export type Preprocesado = { notasAdmin: string | null; secciones: Seccion[] }

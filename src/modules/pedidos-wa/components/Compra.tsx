@@ -23,6 +23,8 @@ import { confirm } from '@/shared/lib/confirm'
 import { cn, getBusinessDate } from '@/shared/lib/utils'
 import { exportarCompra } from '../lib/exportacion/excel'
 import { LimpiarPedidoExcel } from './LimpiarPedidoExcel'
+import { ListaCompra } from './ListaCompra'
+import { useEmisionPropiaActiva } from '../lib/nave'
 import { UnificacionProductos } from './UnificacionProductos'
 import { parsearPedido } from '../lib/parser'
 import {
@@ -86,6 +88,7 @@ export function Compra() {
       }
     })
   }
+  const emisionPropia = useEmisionPropiaActiva().data === true
   const [parseando, setParseando] = useState(false)
 
   const totalPedidos   = pedidos.data?.length ?? 0
@@ -273,7 +276,7 @@ export function Compra() {
       </section>
 
       {/* Sección 2: Cotejo */}
-      {totalPedidos === 0 ? (
+      {emisionPropia ? <ListaCompra fecha={fechaIso} /> : totalPedidos === 0 ? (
         <div className="ao-card border-dashed p-8 text-center text-sm text-[var(--ink-mute)]">
           No hay pedidos para hoy todavía. Pasa por la pestaña Captura para añadirlos.
         </div>

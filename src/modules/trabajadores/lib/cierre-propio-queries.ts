@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/shared/lib/supabase'
+import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
 import type {
+  FormaPago,
   GastoInput,
   Jornada,
   JornadaGasto,
@@ -88,4 +90,34 @@ export function useEnviarCierre() {
       qc.invalidateQueries({ queryKey: ['repartos'] })
     },
   })
+}
+
+// ── Mis pedidos del día, para que el cierre salga prehecho (solo con facturación propia) ──
+export type EntregaPrehecha = {
+  contact_id: string | null
+  contact_nombre: string
+  importe: number | null
+  numero_documento: string | null
+  /** Cómo pagó la última vez. */
+  habitual: FormaPago | null
+  pesado: boolean
+}
+
+export function useCierrePrehecho(fecha: string) {
+  const { data: activa = false } = useEmisionPropiaActiva()
+  return useQuery({
+    queryKey: ['cierre-prehecho', fecha] as const,
+    enabled: activa,
+    queryFn: async (): Promise<EntregaPrehecha[]> => {
+      const { data, error } = await supabase.rpc('pedidos_wa_cierre_prehecho', { p_fecha: fecha })
+      if (error) throw error
+      return ((data ?? []) as EntregaPrehecha[]).map((e) => ({ ...e, importe: e.importe == null ? null : Number(e.importe) }))
+    },
+  })
+}
+
+/** El cierre ya está revisado: administración recibe el aviso y lo cambia. */
+export async function pedirCorreccionCierre(fecha: string, texto: string): Promise<void> {
+  const { error } = await supabase.rpc('repartos_cierre_pedir_correccion', { p_fecha: fecha, p_texto: texto })
+  if (error) throw error
 }

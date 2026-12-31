@@ -54,6 +54,8 @@ export type JornadaLinea = {
   cobro_anterior: boolean
   // Incidencia escrita por el repartidor; al guardar se crea en Incidencias.
   incidencia_texto: string | null
+  // Facturas de otros días que paga en esta línea (solo con facturación propia).
+  facturas_cobradas?: string[] | null
   created_at: string
 }
 
@@ -65,6 +67,7 @@ export type LineaInput = {
   orden: number
   cobro_anterior: boolean
   incidencia_texto?: string | null
+  facturas_cobradas?: string[] | null
 }
 
 export type JornadaResumen = {

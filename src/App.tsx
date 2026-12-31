@@ -30,7 +30,6 @@ const ListadoPreciosPage = lazy(() => import('@/modules/listado-precios/ListadoP
 const GastosPage         = lazy(() => import('@/modules/gastos/GastosPage').then(m => ({ default: m.GastosPage })))
 const GestoriaPage       = lazy(() => import('@/modules/gestoria/GestoriaPage').then(m => ({ default: m.GestoriaPage })))
 const DocumentacionPage  = lazy(() => import('@/modules/documentacion/DocumentacionPage').then(m => ({ default: m.DocumentacionPage })))
-const RrhhPage           = lazy(() => import('@/modules/rrhh/RrhhPage').then(m => ({ default: m.RrhhPage })))
 
 function PageFallback() {
   return (
@@ -88,9 +87,6 @@ export default function App() {
                   </Route>
                   <Route element={<ProtectedRoute module="bbdd_trabajadores" />}>
                     <Route path="bbdd-trabajadores" element={<Suspense fallback={<PageFallback />}><TrabajadoresPage /></Suspense>} />
-                  </Route>
-                  <Route element={<ProtectedRoute module="rrhh" />}>
-                    <Route path="rrhh" element={<Suspense fallback={<PageFallback />}><RrhhPage /></Suspense>} />
                   </Route>
                   <Route element={<ProtectedRoute module="nominas" />}>
                     <Route path="nominas" element={<Suspense fallback={<PageFallback />}><NominasPage /></Suspense>} />

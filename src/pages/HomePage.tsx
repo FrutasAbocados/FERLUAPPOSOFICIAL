@@ -4,7 +4,6 @@ import { Link, Navigate } from 'react-router-dom'
 import {
   BarChart3, Banknote, CalendarClock,
   CheckSquare, CalendarDays, EyeOff, HandCoins, Package, RotateCcw, Tags, TrendingUp, UserMinus, Users, Wallet, X,
-  UsersRound,
   ChevronDown, ArrowRight, ReceiptText,
   type LucideIcon,
 } from 'lucide-react'
@@ -27,23 +26,14 @@ const BriefingDiarioCard = lazy(() =>
 const NotificacionesPanel = lazy(() =>
   import('@/modules/dashboard/components/NotificacionesPanel').then(m => ({ default: m.NotificacionesPanel }))
 )
-const FichajeCard = lazy(() =>
-  import('@/modules/trabajadores/components/FichajeCard').then(m => ({ default: m.FichajeCard }))
+const InicioEquipo = lazy(() =>
+  import('@/modules/trabajadores/components/InicioEquipo').then(m => ({ default: m.InicioEquipo }))
 )
 const RuletaPremiosSelfCard = lazy(() =>
   import('@/modules/trabajadores/components/RuletaPremiosSelfCard').then(m => ({ default: m.RuletaPremiosSelfCard }))
 )
 const RuletaSelfCard = lazy(() =>
   import('@/modules/trabajadores/components/RuletaSelfCard').then(m => ({ default: m.RuletaSelfCard }))
-)
-const PeopleCoachCard = lazy(() =>
-  import('@/modules/people/components/PeopleCoach').then(m => ({ default: m.PeopleCoachCard }))
-)
-const PeopleSharedSummariesCard = lazy(() =>
-  import('@/modules/people/components/PeopleCoach').then(m => ({ default: m.PeopleSharedSummariesCard }))
-)
-const PeopleSharedProfileCard = lazy(() =>
-  import('@/modules/people/components/PeopleSharedProfileCard').then(m => ({ default: m.PeopleSharedProfileCard }))
 )
 import {
   useClientesProgramaPendientes, useClientesRiesgoFuga, usePedidosEsperados,
@@ -103,7 +93,6 @@ const MODULOS = [
   { key: 'facturacion',       title: 'Facturación',  to: '/facturacion',       Icon: ReceiptText,  color: 'oklch(80% 0.14 95)',  bg: 'oklch(22% 0.09 95  / 0.55)' },
   { key: 'sueldos',           title: 'Sueldos',      to: '/sueldos',           Icon: Wallet,       color: 'oklch(80% 0.15 55)',  bg: 'oklch(23% 0.09 55  / 0.55)' },
   { key: 'bbdd_trabajadores', title: 'BBDD',         to: '/bbdd-trabajadores', Icon: Users,        color: 'oklch(75% 0.12 270)', bg: 'oklch(20% 0.08 270 / 0.55)' },
-  { key: 'rrhh',              title: 'RRHH',         to: '/rrhh',              Icon: UsersRound,   color: 'oklch(78% 0.14 158)', bg: 'oklch(22% 0.10 158 / 0.55)' },
   { key: 'listado_precios',   title: 'Listado Precios', to: '/listado-precios', Icon: Tags,        color: 'oklch(80% 0.15 130)', bg: 'oklch(22% 0.10 130 / 0.55)' },
 ] as const
 
@@ -234,12 +223,13 @@ function HomeAdmin() {
           {/* ── COLUMNA PRINCIPAL ── */}
           <div className="min-w-0 space-y-6">
 
+            {/* 0 — Turno, fichar y ruta de quien también reparte */}
+            {esTrabajador && <Suspense fallback={null}><InicioEquipo /></Suspense>}
+
             {/* 0 — Ruleta (semiadmins también juegan como un trabajador más) */}
             {INCENTIVOS_TRABAJADORES_VISIBLES && esTrabajador && (
               <Suspense fallback={null}>
                 <div className="space-y-[22px]">
-                  <PeopleCoachCard />
-                  <PeopleSharedProfileCard />
                   <RuletaSelfCard />
                   <RuletaPremiosSelfCard compact />
                 </div>
@@ -249,12 +239,6 @@ function HomeAdmin() {
             {/* 1 — Estado ejecutivo empresa */}
             {/* gestor_cobros también ve el panel completo, como antes de la optimización. */}
             <PanelEmpresa />
-
-            {isAdmin && (
-              <Suspense fallback={null}>
-                <PeopleSharedSummariesCard />
-              </Suspense>
-            )}
 
             {/* 2 — Centro de alertas: feed expandible por categoría */}
             {(isAdmin || isGestorCobros) && (
@@ -418,50 +402,19 @@ function HomeAdmin() {
 }
 
 function HomeEmpleado() {
-  const { profile } = useAuth()
-  const role = profile?.role
-  const moduleEntries = MODULOS.filter(m =>
-    role && canAccess(m.key as ModuleKey, role)
-  )
-
   return (
-    <div>
-      <PageTopbar title="Tu panel" subtitle={`Hola, ${profile?.display_name ?? '—'}`} />
-      <div className="ao-page max-w-3xl">
-
-      <div className="space-y-[22px]">
-        <Suspense fallback={<div className="ao-card h-28 animate-pulse" />}>
-          <NotificacionesPanel />
-          <PeopleCoachCard />
-          <PeopleSharedProfileCard />
-          <FichajeCard />
-          {INCENTIVOS_TRABAJADORES_VISIBLES && (
-            <>
-              <RuletaSelfCard />
-              <RuletaPremiosSelfCard compact />
-            </>
-          )}
-        </Suspense>
-
-        <section>
-          <h2 className="label-caps mb-3">Tus módulos</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {moduleEntries.map(({ key, title, to, Icon }) => (
-              <Link
-                key={key}
-                to={to}
-                className="ao-panel ao-card-hover group flex flex-col items-center gap-2 px-3 py-4"
-              >
-                <div className="ao-icon-tile h-9 w-9">
-                  <Icon className="h-5 w-5" />
-                </div>
-                <span className="text-sm font-medium text-[var(--ink)]">{title}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      </div>
-      </div>
+    <div className="ao-page max-w-3xl space-y-4 py-4">
+      <h1 className="sr-only">Inicio</h1>
+      <Suspense fallback={<div className="ao-card h-28 animate-pulse" />}>
+        <InicioEquipo />
+        {INCENTIVOS_TRABAJADORES_VISIBLES && (
+          <>
+            <RuletaSelfCard />
+            <RuletaPremiosSelfCard compact />
+          </>
+        )}
+        <NotificacionesPanel />
+      </Suspense>
     </div>
   )
 }

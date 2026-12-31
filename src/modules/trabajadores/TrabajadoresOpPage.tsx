@@ -1,12 +1,11 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { Award, BarChart3, CalendarClock, CalendarOff, ClipboardList, Clock4, Fingerprint, PackageX, ReceiptText, Scale, ShieldAlert, ShoppingBasket, Sparkles, Target } from 'lucide-react'
+import { Navigate, useSearchParams } from 'react-router-dom'
+import { Award, BarChart3, CalendarClock, CalendarOff, ClipboardList, Clock4, Fingerprint, PackageX, ReceiptText, Scale, ShieldAlert, ShoppingBasket, Sparkles, Target, Weight } from 'lucide-react'
 import { useAuth } from '@/shared/auth/useAuth'
-import { EmpleadoNav, type EmpleadoTab } from './components/EmpleadoNav'
 import { useEmpleadoPropio } from './lib/useEmpleadoPropio'
 import { INCENTIVOS_TRABAJADORES_VISIBLES, esTabIncentivos } from './lib/features'
-import { esRepartidorPedidosTarde } from './lib/pedidos-tarde-queries'
 import { useMermaActiva } from './lib/merma-queries'
+import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
 
 const TurnosPage = lazy(() => import('@/modules/turnos/TurnosPage').then(m => ({ default: m.TurnosPage })))
 const CreditoView = lazy(() => import('./components/CreditoView').then(m => ({ default: m.CreditoView })))
@@ -23,6 +22,8 @@ const EmpleadoVacacionesView = lazy(() => import('./components/EmpleadoVacacione
 const EmpleadoCierreView = lazy(() => import('./components/EmpleadoCierreView').then(m => ({ default: m.EmpleadoCierreView })))
 const EmpleadoTurnosView = lazy(() => import('./components/EmpleadoTurnosView').then(m => ({ default: m.EmpleadoTurnosView })))
 const EmpleadoHorasExtrasView = lazy(() => import('./components/EmpleadoHorasExtrasView').then(m => ({ default: m.EmpleadoHorasExtrasView })))
+const HojaRutaEquipo = lazy(() => import('@/modules/pedidos-wa/components/HojaRutaDia').then(m => ({ default: m.HojaRutaEquipo })))
+const InicioEquipo = lazy(() => import('./components/InicioEquipo').then(m => ({ default: m.InicioEquipo })))
 const RuletaPremiosSelfCard = lazy(() => import('./components/RuletaPremiosSelfCard').then(m => ({ default: m.RuletaPremiosSelfCard })))
 const ObjetivosAdminView = lazy(() => import('./components/ObjetivosAdminView').then(m => ({ default: m.ObjetivosAdminView })))
 const IncidenciasView = lazy(() => import('./components/IncidenciasView').then(m => ({ default: m.IncidenciasView })))
@@ -30,11 +31,13 @@ const DisciplinaView = lazy(() => import('./components/DisciplinaView').then(m =
 const PedidosTardeView = lazy(() => import('./components/PedidosTardeView').then(m => ({ default: m.PedidosTardeView })))
 const MermaView = lazy(() => import('./components/MermaView').then(m => ({ default: m.MermaView })))
 const FaltasView = lazy(() => import('./components/FaltasView').then(m => ({ default: m.FaltasView })))
+const NaveView = lazy(() => import('@/modules/pedidos-wa/components/NaveView').then(m => ({ default: m.NaveView })))
 
-type Tab = 'dashboard' | 'puntos' | 'premios' | 'vacaciones' | 'credito' | 'horas_extras' | 'fichajes' | 'turnos' | 'ruleta' | 'productividad' | 'incidencias' | 'disciplina' | 'colab' | 'cierre' | 'pedidos_tarde' | 'merma' | 'faltas'
+type Tab = 'dashboard' | 'puntos' | 'premios' | 'vacaciones' | 'credito' | 'horas_extras' | 'fichajes' | 'turnos' | 'ruleta' | 'productividad' | 'incidencias' | 'disciplina' | 'colab' | 'cierre' | 'pedidos_tarde' | 'merma' | 'faltas' | 'nave' | 'ruta'
 
 const TABS: Array<{ k: Tab; l: string; Icon: typeof Award }> = [
   { k: 'dashboard',     l: 'Dashboard',          Icon: BarChart3 },
+  { k: 'nave',          l: 'Pedidos',            Icon: Weight },
   { k: 'puntos',        l: 'Puntos',             Icon: Award },
   { k: 'vacaciones',    l: 'Vacaciones',         Icon: CalendarOff },
   { k: 'credito',       l: 'Crédito frutas',     Icon: ShoppingBasket },
@@ -56,14 +59,12 @@ const PEDIDOS_TARDE_ADMIN_TAB: { k: Tab; l: string; Icon: typeof Award } = {
   Icon: ReceiptText,
 }
 
-const TABS_EMPLEADO: Tab[] = ['dashboard', 'turnos', 'cierre', 'incidencias', 'disciplina', 'puntos', 'premios', 'vacaciones', 'horas_extras', 'credito', 'colab', 'pedidos_tarde', 'merma', 'faltas']
+const TABS_EMPLEADO: Tab[] = ['dashboard', 'ruta', 'nave', 'turnos', 'cierre', 'incidencias', 'disciplina', 'puntos', 'premios', 'vacaciones', 'horas_extras', 'credito', 'colab', 'merma', 'faltas']
+const NECESITA_FICHA = new Set<Tab>(['turnos', 'cierre', 'puntos', 'credito', 'vacaciones', 'horas_extras', 'colab'])
 const TAB_KEYS = new Set<string>([...TABS.map(t => t.k), ...TABS_EMPLEADO])
 
 const isTab = (v: string | null | undefined): v is Tab =>
   !!v && TAB_KEYS.has(v)
-
-const isEmpleadoTab = (v: Tab): v is EmpleadoTab =>
-  TABS_EMPLEADO.includes(v)
 
 export function TrabajadoresOpPage() {
   const { profile } = useAuth()
@@ -74,18 +75,29 @@ export function TrabajadoresOpPage() {
       .filter(({ k }) => INCENTIVOS_TRABAJADORES_VISIBLES || !esTabIncentivos(k)),
     [isAdmin],
   )
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const initialTab: Tab = isTab(searchParams.get('tab')) ? (searchParams.get('tab') as Tab) : 'dashboard'
-  const [tab, setTab] = useState<Tab>(initialTab)
+  const [tab, setTabActual] = useState<Tab>(initialTab)
+  // Un enlace interno (parada de la hoja de ruta) cambia de pestaña sin volver a montar la página.
+  const enlace = searchParams.toString()
+  const [visto, setVisto] = useState(enlace)
+  if (enlace !== visto) {
+    setVisto(enlace)
+    if (isTab(searchParams.get('tab'))) setTabActual(searchParams.get('tab') as Tab)
+  }
+  const setTab = (t: Tab) => {
+    setTabActual(t)
+    if (enlace) setSearchParams((p) => { for (const k of ['tab', 'pedido', 'dia', 'hecho']) p.delete(k); return p }, { replace: true })
+  }
   const previewEmpleado = role === 'admin_full' && searchParams.get('preview') === 'empleado'
   const activeTab = ((tab === 'pedidos_tarde' || tab === 'merma') && !isAdmin)
     || (!INCENTIVOS_TRABAJADORES_VISIBLES && esTabIncentivos(tab))
     ? 'dashboard'
     : tab
 
-  /* ── Vista empleado: nav adaptada + contenido ── */
+  /* ── Vista del equipo: el menú lo pone AppShell ── */
   if (role === 'empleado' || role === 'gestor_cobros' || previewEmpleado) {
-    return <EmpleadoContent tab={tab} setTab={setTab} isEmpleadoTab={isEmpleadoTab} />
+    return <EmpleadoContent tab={tab} />
   }
 
   /* ── Vista admin/responsable: tab bar estándar ── */
@@ -109,6 +121,7 @@ export function TrabajadoresOpPage() {
 
       <Suspense fallback={<TabFallback />}>
         {activeTab === 'dashboard'    && <DashboardView />}
+        {activeTab === 'nave'         && <NaveView />}
         {activeTab === 'puntos'       && <PuntosView />}
         {activeTab === 'vacaciones'   && <VacacionesView />}
         {activeTab === 'credito'      && <CreditoView />}
@@ -127,24 +140,22 @@ export function TrabajadoresOpPage() {
   )
 }
 
-function EmpleadoContent({
-  tab, setTab, isEmpleadoTab,
-}: {
-  tab: Tab
-  setTab: (t: Tab) => void
-  isEmpleadoTab: (t: Tab) => t is EmpleadoTab
-}) {
+function EmpleadoContent({ tab }: { tab: Tab }) {
   const { profile } = useAuth()
   const { data: empleado, isLoading } = useEmpleadoPropio()
-  const showPedidosTarde = esRepartidorPedidosTarde(profile?.email)
   const { data: showMerma = false } = useMermaActiva()
-  const empTab = isEmpleadoTab(tab)
-    && (tab !== 'pedidos_tarde' || showPedidosTarde)
+  const { data: emisionPropia = false } = useEmisionPropiaActiva()
+  // Apagada, solo administración la ve en la vista previa: nunca dos sistemas a la vez.
+  const showNave = emisionPropia || profile?.role === 'admin_full'
+  const empTab = TABS_EMPLEADO.includes(tab)
     && (tab !== 'merma' || showMerma)
+    && ((tab !== 'nave' && tab !== 'ruta') || showNave)
     && (INCENTIVOS_TRABAJADORES_VISIBLES || !esTabIncentivos(tab))
     ? tab
     : 'dashboard'
 
+  // El Inicio del equipo está en «/»; aquí solo se ve en la vista previa.
+  if (empTab === 'dashboard' && profile?.role !== 'admin_full') return <Navigate to="/" replace />
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20 text-sm text-[var(--color-ink-3)]">
@@ -155,21 +166,20 @@ function EmpleadoContent({
 
   return (
     <div>
-      <EmpleadoNav tab={empTab} setTab={(t) => setTab(t)} showPedidosTarde={showPedidosTarde} showMerma={showMerma} />
-
       <Suspense fallback={<TabFallback />}>
-        {empTab === 'dashboard'    && <DashboardView modoEmpleado />}
-        {empTab === 'turnos'       && (empleado ? <EmpleadoTurnosView empleado={empleado} /> : <DashboardView modoEmpleado />)}
-        {empTab === 'cierre'       && (empleado ? <EmpleadoCierreView empleado={empleado} /> : <DashboardView modoEmpleado />)}
+        {(empTab === 'dashboard' || (!empleado && NECESITA_FICHA.has(empTab))) && <div className="ao-page max-w-3xl py-4"><InicioEquipo /></div>}
+        {empTab === 'ruta'         && <div className="ao-page max-w-3xl py-4"><HojaRutaEquipo /></div>}
+        {empTab === 'nave'         && <NaveView />}
+        {empTab === 'turnos'       && empleado && <EmpleadoTurnosView empleado={empleado} />}
+        {empTab === 'cierre'       && empleado && <EmpleadoCierreView empleado={empleado} />}
         {empTab === 'incidencias'  && <IncidenciasView autorEmpleadoId={empleado?.id ?? null} />}
         {empTab === 'disciplina'   && <DisciplinaView modoEmpleado />}
-        {empTab === 'puntos'       && (empleado ? <EmpleadoPuntosView empleado={empleado} /> : <DashboardView modoEmpleado />)}
+        {empTab === 'puntos'       && empleado && <EmpleadoPuntosView empleado={empleado} />}
         {empTab === 'premios'      && <EmpleadoPremiosView />}
-        {empTab === 'credito'      && (empleado ? <EmpleadoCreditoView empleado={empleado} /> : <DashboardView modoEmpleado />)}
-        {empTab === 'vacaciones'   && (empleado ? <EmpleadoVacacionesView empleado={empleado} /> : <DashboardView modoEmpleado />)}
-        {empTab === 'horas_extras' && (empleado ? <EmpleadoHorasExtrasView empleado={empleado} /> : <DashboardView modoEmpleado />)}
-        {empTab === 'colab'        && (empleado ? <EmpleadoColabView empleado={empleado} /> : <DashboardView modoEmpleado />)}
-        {empTab === 'pedidos_tarde' && showPedidosTarde && <PedidosTardeView />}
+        {empTab === 'credito'      && empleado && <EmpleadoCreditoView empleado={empleado} />}
+        {empTab === 'vacaciones'   && empleado && <EmpleadoVacacionesView empleado={empleado} />}
+        {empTab === 'horas_extras' && empleado && <EmpleadoHorasExtrasView empleado={empleado} />}
+        {empTab === 'colab'        && empleado && <EmpleadoColabView empleado={empleado} />}
         {empTab === 'merma'        && showMerma && <MermaView empleado={empleado} />}
         {empTab === 'faltas'       && <FaltasView empleado={empleado} />}
       </Suspense>

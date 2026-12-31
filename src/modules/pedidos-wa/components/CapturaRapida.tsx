@@ -267,7 +267,7 @@ export function CapturaRapida() {
         <header className="mb-4 flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-medium tracking-[-0.01em] text-[var(--ink)]">Captura rápida</h2>
+              <h2 className="text-lg font-medium tracking-[-0.01em] text-[var(--ink)]">Escribir un pedido</h2>
               <span className="ao-chip ao-chip-mint">⌘ Enter</span>
             </div>
             <p className="mt-1 text-[12px] text-[var(--ink-mute)]">
@@ -275,7 +275,7 @@ export function CapturaRapida() {
             </p>
           </div>
           <div className="mono text-right text-[10px] uppercase tracking-[0.14em] text-[var(--ink-mute)]">
-            {guardados.length} esta sesión
+            {guardados.length} {guardados.length === 1 ? 'guardado' : 'guardados'}
           </div>
         </header>
 
@@ -386,7 +386,7 @@ export function CapturaRapida() {
         <header className="mb-4">
           <h3 className="text-base font-medium text-[var(--ink)]">Detección en vivo</h3>
           <p className="mono mt-1 text-[10px] uppercase tracking-[0.14em] text-[var(--ink-mute)]">
-            {speech.available ? 'voz disponible' : 'voz no disponible'} · parser local
+            {speech.available ? 'Puedes dictarlo' : 'Este navegador no deja dictar'}
           </p>
         </header>
 
@@ -430,7 +430,7 @@ export function CapturaRapida() {
       {guardados.length > 0 && (
         <div className="ao-card p-0 xl:col-span-2">
           <div className="border-b border-[var(--line)] px-3 py-2 label-caps">
-            Guardados esta sesión
+            Guardados ahora
           </div>
           <ul className="max-h-60 divide-y divide-[var(--line)] overflow-y-auto">
             {guardados.map(g => (

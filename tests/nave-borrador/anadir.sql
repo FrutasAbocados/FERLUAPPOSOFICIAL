@@ -1,0 +1,33 @@
+-- Venta sin WhatsApp y producto de más, hechos por un trabajador.
+reset test.uid;
+create function pg_temp.err4(q text) returns text language plpgsql as $$ begin execute q; return null; exception when others then return sqlerrm; end $$;
+insert into manager_facturas(id,tipo,subtipo,fecha) values ('fv','VENTA','invoice',current_date);
+insert into manager_lineas(id,factura_id,tipo,fecha,nombre,product_id,units,price) values ('1','fv','VENTA',current_date,'CESTA FRUTA 6,5 KG','prodcesta',1,13),
+ ('2','fv','VENTA',current_date,'DOBLE','d1',1,1),('3','fv','VENTA',current_date,'DOBLE','d2',1,1),
+ ('4','fv','VENTA',current_date-400,'VIEJO','viejo',1,1),('5','fv','VENTA',current_date,'CESTA OTRO NOMBRE','prodcesta',1,1);
+do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at time zone 'Europe/Madrid')::date; v uuid; r jsonb; begin
+ perform set_config('test.uid','00000000-0000-0000-0000-00000000000b',false);
+ assert not (select is_admin()) and pedidos_wa_nave_puede(), 'es trabajador';
+ r:=pedidos_wa_nave_catalogo();
+ assert r->'productos' @> '[{"nombre":"CESTA FRUTA 6,5 KG","unidad":"unidad"}]' and r->'clientes' @> '[{"nombre":"BAR NUEVO"}]', r::text;
+ assert pg_temp.err4(format('select pedidos_wa_nave_anadir(null,%L,%L,''[{"producto":"X","cantidad":1,"unidad":"kg"}]'')',c,h-3)) like '%hoy o mañana%';
+ assert pg_temp.err4(format('select pedidos_wa_nave_anadir(null,%L,%L,''[{"producto":"X","cantidad":0,"unidad":"kg"}]'')',c,h)) like '%cantidad%';
+ v:=pedidos_wa_nave_anadir(null,c,h,'[{"producto":"CESTA FRUTA 6,5 KG","cantidad":3,"unidad":"unidad"}]');
+ assert (select estado='confirmado' and fecha=h-1 and created_by is not null from pedidos_wa where id=v), 'pedido';
+ assert (select holded_product_id from pedidos_wa_productos_holded where producto_normalizado='cesta fruta 6,5 kg')='prodcesta', 'enlazado a su precio';
+ assert pedidos_wa_nave_anadir(v,null,null,'[{"producto":"Limon","cantidad":2.5,"unidad":"kg"}]')=v;
+ assert (select string_agg(orden||producto_normalizado,';' order by orden) from pedidos_wa_lineas where pedido_id=v)='1CESTA FRUTA 6,5 KG;2Limon';
+ -- Nombre ambiguo, producto viejo o ya enlazado: el equipo no crea enlaces.
+ perform pedidos_wa_nave_anadir(null,c,h,'[{"producto":"DOBLE","cantidad":1,"unidad":"kg"},{"producto":"VIEJO","cantidad":1,"unidad":"kg"},{"producto":"CESTA OTRO NOMBRE","cantidad":1,"unidad":"kg"}]');
+ assert not exists (select 1 from pedidos_wa_productos_holded where producto_normalizado in ('doble','viejo','cesta otro nombre')), 'enlaces indebidos';
+ -- El precio lo pone aquí la prueba (en real lo resuelve la función de precios).
+ update pedidos_wa_lineas set precio=case orden when 1 then 13 else 2 end where pedido_id=v;
+ r:=pedidos_wa_nave_guardar(v,(select jsonb_agg(jsonb_build_object('id',id,'cantidad',cantidad)) from pedidos_wa_lineas where pedido_id=v));
+ assert r->>'numero' like 'F2027-%' and (r->>'base')::numeric=44, r::text;
+ assert pg_temp.err4(format('select pedidos_wa_nave_anadir(%L,null,null,''[{"producto":"X","cantidad":1,"unidad":"kg"}]'')',v)) is null, 'el mismo día se añade al mismo';
+ delete from pedidos_wa_lineas where pedido_id=v and producto_normalizado='X';
+ perform set_config('test.uid','',false);
+ assert pg_temp.err4('select pedidos_wa_nave_catalogo()') like '%sin permiso%';
+end $$;
+reset test.uid;
+select 'anadir ok';

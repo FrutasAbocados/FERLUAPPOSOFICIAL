@@ -30,7 +30,7 @@ export function TurnoHoyBanner({ empleadoId }: { empleadoId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="sticky top-0 z-20 mb-4 w-full rounded-xl px-4 py-3 text-left transition-transform active:scale-[.98]"
+        className="w-full rounded-xl px-4 py-3 text-left transition-transform active:scale-[.98]"
         style={{
           background: bg,
           color: fg,

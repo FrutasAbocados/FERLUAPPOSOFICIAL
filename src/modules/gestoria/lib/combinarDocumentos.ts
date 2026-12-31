@@ -1,10 +1,10 @@
 import type { GestoriaFila, GestoriaFiltros } from './types'
-import { createGestoriaDocumentUrl } from './queries'
+import { createGestoriaDocumentUrl, pdfFacturaPropia } from './queries'
 
 type ProgressCallback = (current: number, total: number) => void
 
 function hasDocument(row: GestoriaFila): boolean {
-  return Boolean(row.pdf_path || row.foto_paths.length > 0)
+  return Boolean(row.documento_id || row.pdf_path || row.foto_paths.length > 0)
 }
 
 export function gestoriaDocumentKey(row: GestoriaFila): string {
@@ -16,6 +16,7 @@ export function gestoriaDocumentKey(row: GestoriaFila): string {
     row.tercero,
     row.pdf_path ?? '',
     row.foto_paths.join(','),
+    row.documento_id ?? '',
   ].join('|')
 }
 
@@ -64,9 +65,9 @@ export async function downloadGestoriaDocumentBundle(
     try {
       // Una factura introducida por PDF puede conservar además miniaturas o fotos.
       // El PDF original manda para evitar páginas duplicadas.
-      if (row.pdf_path) {
-        const file = await fetchStoredDocument(row.pdf_path)
-        const source = await PDFDocument.load(file.bytes, { ignoreEncryption: true })
+      if (row.documento_id || row.pdf_path) {
+        const bytes = row.documento_id ? await pdfFacturaPropia(row.documento_id) : (await fetchStoredDocument(row.pdf_path!)).bytes
+        const source = await PDFDocument.load(bytes, { ignoreEncryption: true })
         const pages = await output.copyPages(source, source.getPageIndices())
         pages.forEach((page) => output.addPage(page))
       } else {

@@ -106,7 +106,7 @@ async function simulateEmployeeProfile(page: Page) {
     })
   })
   await page.reload({ waitUntil: 'networkidle' })
-  await expect(page.getByText('Tu panel')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Menú' })).toBeVisible()
 }
 
 test('capturas admin y vista empleado en desktop y móvil', async ({ page }, testInfo) => {
@@ -157,7 +157,7 @@ test('capturas admin y vista empleado en desktop y móvil', async ({ page }, tes
     await test.step(`empleado sin acceso · ${path}`, async () => {
       await page.goto(path, { waitUntil: 'networkidle' })
       await expect.poll(() => new URL(page.url()).pathname).toBe('/')
-      await expect(page.getByText('Tu panel')).toBeVisible()
+      await expect(page.getByRole('navigation', { name: 'Menú' })).toBeVisible()
     })
   }
 

@@ -1,0 +1,342 @@
+import type { Habitual } from './pesoRaro'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { supabase } from '@/shared/lib/supabase'
+import type { MotivoSinFactura } from '@/modules/facturacion/lib/documentos-queries'
+import type { InventarioLeido } from './inventario'
+import type { ProveedorCompra } from './queries'
+import { normalizarAlbaran, type AlbaranValorado } from './exportacion/albaranA4'
+
+export type NaveLinea = {
+  id: string
+  producto: string
+  cantidad: number
+  /** Lo que sale ya puesto al preparar; null = va por kilo y hay que pesarlo. */
+  sugerida: number | null
+  /** Lo que pesa siempre ese producto; sirve para preguntar «¿seguro?». */
+  habitual?: Habitual | null
+  unidad: string
+  /** Cómo se cobra: es lo que va en la casilla, aunque se pidiera por cajas o piezas. */
+  medida?: 'kg' | 'ud' | 'doc'
+  /** La añadió el equipo, no el cliente. */
+  anadida?: boolean
+  notas: string | null
+  gratis: boolean
+  subseccion: string | null
+  servido: number | null
+  /** Guardado sin precio: hay que ponerlo para que salga el número. */
+  sin_precio?: boolean
+  /** Lo que se cobra ahora mismo; null = no se sabe o va gratis; 0 = se ha puesto a cero. */
+  precio?: number | null
+  /** «bajo»: por debajo de lo que costó; «justo»: casi sin margen. Nunca llega el coste. */
+  precio_flojo?: 'bajo' | 'justo' | null
+  precio_manual: number | null
+}
+
+export type NavePedido = {
+  id: string
+  cliente: string
+  /** No se factura por aquí (El Abuelo, a mano): se lleva, pero no hay que confirmarlo. */
+  aparte?: boolean
+  /** Persona que lo lleva ese día (de Turnos), no la etiqueta de ruta. */
+  repartidor: string | null
+  repartidor_id: string | null
+  repartidor_manual: boolean
+  mio: boolean
+  salida: string | null
+  horario: string | null
+  /** La hora la calcula la app; falso si la puso administración. */
+  horario_aprox?: boolean
+  /** Puesto en la ruta de quien lo lleva. */
+  orden?: number
+  orden_manual?: boolean
+  notas: string | null
+  /** Lo que hay que comprar para este cliente (null = nada o sin inventario del día). */
+  faltas: string | null
+  numero: string | null
+  /** Número del documento propio ya emitido (null mientras emite Holded). */
+  documento: string | null
+  /** Sin papel, o con uno de hoy que aún se puede rehacer: deja cambiar y quitar productos. */
+  abierto?: boolean
+  /** Motivo por el que administración decidió que va sin factura. */
+  sin_factura?: MotivoSinFactura | null
+  tipo_holded: string | null
+  en_holded: boolean
+  guardado_at: string | null
+  veces: number
+  total: number | null
+  holded_sync_ok: boolean | null
+  holded_sync_error: string | null
+  lineas: NaveLinea[]
+}
+
+export type LineaServida = { id: string; cantidad: number; precio?: number | null }
+
+const n = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v))
+
+export function hoyMadrid(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
+}
+
+export { leerCantidad } from './servido'
+
+export const naveKey = (fecha: string) => ['pedidos-wa', 'nave', fecha] as const
+
+export function useNave(fechaReparto: string) {
+  return useQuery({
+    queryKey: naveKey(fechaReparto),
+    enabled: !!fechaReparto,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<NavePedido[]> => {
+      const { data, error } = await supabase.rpc('pedidos_wa_nave_listar', { p_fecha_reparto: fechaReparto })
+      if (error) throw error
+      return ((data ?? []) as Record<string, unknown>[]).map((p) => ({
+        ...(p as unknown as NavePedido),
+        total: n(p.total),
+        lineas: ((p.lineas ?? []) as Record<string, unknown>[]).map((l) => ({
+          ...(l as unknown as NaveLinea),
+          cantidad: Number(l.cantidad ?? 0),
+          sugerida: n(l.sugerida),
+          habitual: l.habitual as Habitual | null | undefined,
+          servido: n(l.servido),
+          precio_manual: n(l.precio_manual),
+          precio: n(l.precio),
+        })),
+      }))
+    },
+  })
+}
+
+/** Qué precios de los que se van a cobrar hay que revisar. Sin red no frena: el pedido se confirma igual. */
+export async function revisarPrecios(pedidoId: string, lineas: { id: string; precio: number }[]): Promise<Record<string, 'bajo' | 'justo'>> {
+  if (!lineas.length) return {}
+  try {
+    const { data, error } = await supabase.rpc('pedidos_wa_nave_revisar_precios', { p_pedido_id: pedidoId, p_lineas: lineas }).abortSignal(AbortSignal.timeout(4000))
+    return error ? {} : (data ?? {}) as Record<string, 'bajo' | 'justo'>
+  } catch { return {} }
+}
+
+export function useGuardarNave(fechaReparto: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { pedidoId: string; lineas: LineaServida[]; veces: number }): Promise<AlbaranValorado> => {
+      const { data, error } = await supabase.rpc('pedidos_wa_nave_guardar', {
+        p_pedido_id: input.pedidoId,
+        p_lineas: input.lineas,
+        p_veces: input.veces,
+      })
+      if (error) throw error
+      return normalizarAlbaran(data as Record<string, unknown>)
+    },
+    // También si falla: puede que el pedido haya cambiado o que otro lo haya confirmado.
+    onSettled: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+  })
+}
+
+export function useCatalogoNave() {
+  return useQuery({
+    queryKey: ['pedidos-wa', 'nave-catalogo'] as const,
+    staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('pedidos_wa_nave_catalogo')
+      if (error) throw error
+      return data as { clientes: { id: string; nombre: string }[]; productos: { nombre: string; unidad: string }[] }
+    },
+  })
+}
+
+/** Devuelve el id del pedido al que se añadió. */
+export function useAnadirVenta(fechaReparto: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { pedidoId: string | null; clienteId: string | null; lineas: { producto: string; cantidad: number; unidad: string }[] }): Promise<string> => {
+      const { data, error } = await supabase.rpc('pedidos_wa_nave_anadir', {
+        p_pedido_id: input.pedidoId, p_cliente_id: input.clienteId, p_fecha_reparto: fechaReparto, p_lineas: input.lineas,
+      })
+      if (error) throw error
+      return data as string
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+  })
+}
+
+/** Cambia un producto por otro, o lo quita si no se da ninguno. Devuelve el id de la línea nueva. */
+export function useCambiarLinea(fechaReparto: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { lineaId: string; producto: string | null }): Promise<string | null> => {
+      const { data, error } = await supabase.rpc('pedidos_wa_nave_linea', { p_linea_id: input.lineaId, p_producto: input.producto })
+      if (error) throw error
+      return data as string | null
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+  })
+}
+
+/** Cambia quién lleva el pedido; null = volver al automático por turnos. */
+export function useAsignarRepartidor(fechaReparto: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { pedidoId: string; empleadoId: string | null }) => {
+      const { error } = await supabase.rpc('pedidos_wa_nave_asignar', {
+        p_pedido_id: input.pedidoId,
+        p_empleado_id: input.empleadoId,
+      })
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+  })
+}
+
+/** Fija el orden de la ruta de una persona; lo que entre después se coloca solo. */
+export function useOrdenarRuta(fechaReparto: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { empleadoId: string; pedidos: string[]; movido: string }) => {
+      const { error } = await supabase.rpc('pedidos_wa_ruta_ordenar', {
+        p_fecha_reparto: fechaReparto, p_empleado_id: input.empleadoId, p_pedidos: input.pedidos, p_movido: input.movido,
+      })
+      if (error) throw error
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+  })
+}
+
+/** Lo que administración escribe en una parada. Vacío = vuelve a ponerlo la app. */
+export function useCambiarParadas(fechaReparto: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { pedidos: string[]; cambio: { override_horario?: string | null; override_orden?: null; faltas?: string | null } }) => {
+      const { error } = await supabase.from('pedidos_wa').update(input.cambio).in('id', input.pedidos)
+      if (error) throw error
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+  })
+}
+
+/** El documento del pedido y sus correcciones, en el orden en que se imprimen. */
+export async function documentosDelPedido(pedidoId: string): Promise<AlbaranValorado[]> {
+  const { data, error } = await supabase.rpc('pedidos_wa_nave_documentos', { p_pedido_id: pedidoId })
+  if (error) throw error
+  return (data as Record<string, unknown>[]).map(normalizarAlbaran)
+}
+
+/** Interruptor único: encendido, factura AbocadosOS y el equipo ve «Pedidos»; apagado, factura Holded. */
+export function useEmisionPropiaActiva() {
+  return useQuery({
+    queryKey: ['facturacion', 'emision-propia-activa'] as const,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase.rpc('facturacion_emision_propia_activa')
+      if (error) throw error
+      return data === true
+    },
+  })
+}
+
+export type TareaNave = { id: string; empleado_id: string | null; texto: string; hecha_at: string | null }
+const tareasKey = (fecha: string) => ['pedidos-wa', 'tareas-nave', fecha] as const
+
+export function useTareasNave(fecha: string) {
+  return useQuery({
+    queryKey: tareasKey(fecha),
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<TareaNave[]> => {
+      const { data, error } = await supabase
+        .from('pedidos_wa_tareas')
+        .select('id, empleado_id, texto, hecha_at')
+        .eq('fecha', fecha)
+        .order('created_at')
+      if (error) throw error
+      return (data ?? []) as TareaNave[]
+    },
+  })
+}
+
+export function useAccionTareaNave(fecha: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a:
+      | { tipo: 'crear'; texto: string; empleadoId: string | null }
+      | { tipo: 'marcar'; id: string; hecha: boolean }
+      | { tipo: 'borrar'; id: string }) => {
+      const { error } = a.tipo === 'crear'
+        ? await supabase.from('pedidos_wa_tareas').insert({ fecha, texto: a.texto, empleado_id: a.empleadoId })
+        : a.tipo === 'marcar'
+          ? await supabase.rpc('pedidos_wa_tarea_marcar', { p_id: a.id, p_hecha: a.hecha })
+          : await supabase.from('pedidos_wa_tareas').delete().eq('id', a.id)
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: tareasKey(fecha) }),
+  })
+}
+
+/** Aviso para el equipo en un pedido («las bananas, amarillas»). Solo administración. */
+export function useGuardarAviso(fechaReparto: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { pedidoId: string; aviso: string }) => {
+      const { error } = await supabase.from('pedidos_wa').update({ notas_admin: input.aviso.trim() || null }).eq('id', input.pedidoId)
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+  })
+}
+
+export function useGuardarInventarioNave(fecha: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { texto: string; lineas: InventarioLeido['lineas'] }) => {
+      const { error } = await supabase.rpc('pedidos_wa_inventario_guardar', { p_fecha: fecha, p_texto: input.texto, p_lineas: input.lineas })
+      if (error) throw error
+    },
+    // Cambia la lista de compra y las faltas del reparto siguiente.
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ['pedidos_wa'] }),
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }),
+    ]),
+  })
+}
+
+export type FilaCompra = {
+  producto_key: string
+  producto: string
+  proveedor: ProveedorCompra
+  estado: 'comprar' | 'cubierto' | 'revisar'
+  base: string | null
+  pedido: string | null
+  inventario: string | null
+  sin_peso: string[] | null
+  cantidad: number | null
+  unidad: string | null
+  ajustado: boolean
+}
+const compraKey = (fecha: string) => ['pedidos_wa', 'lista-compra', fecha] as const
+
+export function useListaCompra(fecha: string) {
+  return useQuery({
+    queryKey: compraKey(fecha),
+    queryFn: async (): Promise<FilaCompra[]> => {
+      const { data, error } = await supabase.rpc('pedidos_wa_lista_compra', { p_fecha: fecha })
+      if (error) throw error
+      return (data ?? []) as FilaCompra[]
+    },
+  })
+}
+
+export function useAccionCompra(fecha: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a:
+      | { tipo: 'ajustar'; producto: string; cantidad: number | null; unidad: string }
+      | { tipo: 'proveedor'; key: string; proveedor: ProveedorCompra }
+      | { tipo: 'peso'; key: string; unidad: string; equivale: number }) => {
+      const { error } = a.tipo === 'ajustar'
+        ? await supabase.rpc('pedidos_wa_compra_ajustar', { p_fecha: fecha, p_producto: a.producto, p_cantidad: a.cantidad, p_unidad: a.unidad })
+        : a.tipo === 'proveedor'
+          ? await supabase.from('pedidos_wa_producto_proveedor').upsert({ producto_key: a.key, proveedor: a.proveedor }, { onConflict: 'producto_key' })
+          : await supabase.from('pedidos_wa_pesos').upsert({ producto_key: a.key, unidad: a.unidad, equivale: a.equivale, origen: 'manual' }, { onConflict: 'producto_key,unidad' })
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: compraKey(fecha) }),
+  })
+}

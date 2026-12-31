@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
+import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
+import { DocumentosPropios } from './DocumentosPropios'
 import { RetiradaModal } from './RetiradaModal'
 import { TrazabilidadPanel } from './TrazabilidadPanel'
+import { VerifactuPanel } from './VerifactuPanel'
 import { VerifactuPruebas } from './VerifactuPruebas'
 import {
   AlertTriangle,
@@ -189,6 +192,34 @@ function Kpi({ label, value, tone = 'normal' }: { label: string; value: string; 
 }
 
 export function FacturacionPage() {
+  const emisionPropia = useEmisionPropiaActiva().data === true
+  const [mostrarRetirada, setMostrarRetirada] = useState(false)
+
+  return (
+    <div>
+      <PageTopbar
+        breadcrumb="OPERACIONES · FACTURACIÓN"
+        title="Facturación"
+        subtitle={emisionPropia ? 'Facturas y albaranes: buscarlos, corregirlos y volver a imprimirlos' : 'Borradores en sombra, revisión fiscal y contraste con Holded'}
+        actions={(
+          <Button variant="outline" size="sm" onClick={() => setMostrarRetirada(true)}>
+            <Link2 className="h-3.5 w-3.5" />
+            Retirar un lote
+          </Button>
+        )}
+      />
+
+      <div className="ao-page max-w-[1600px] space-y-3 py-4 md:py-6">
+        {emisionPropia ? <><DocumentosPropios /><VerifactuPanel /></> : <BandejaSombra />}
+      </div>
+
+      {mostrarRetirada && <RetiradaModal onClose={() => setMostrarRetirada(false)} />}
+    </div>
+  )
+}
+
+/** Los borradores de prueba que se comparan con Holded. Con la facturación propia encendida ya no hacen falta. */
+function BandejaSombra() {
   const query = useFacturacionBandeja()
   const [search, setSearch] = useState('')
   const [estado, setEstado] = useState<EstadoFiltro>('todos')
@@ -196,7 +227,6 @@ export function FacturacionPage() {
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [mostrarRetirada, setMostrarRetirada] = useState(false)
 
   const rows = useMemo(() => {
     const needle = normalizar(search)
@@ -230,32 +260,17 @@ export function FacturacionPage() {
   const selected = (query.data ?? []).find((row) => row.borrador_id === selectedId) ?? null
 
   return (
-    <div>
-      <PageTopbar
-        breadcrumb="OPERACIONES · FACTURACIÓN PROPIA"
-        title="Facturación"
-        subtitle="Borradores en sombra, revisión fiscal y contraste con Holded"
-        actions={(
-          <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" onClick={() => setMostrarRetirada(true)}>
-              <Link2 className="h-3.5 w-3.5" />
-              Retirada por lote
-            </Button>
-            <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
-              <RefreshCw className={cn('h-3.5 w-3.5', query.isFetching && 'animate-spin')} />
-              Actualizar
-            </Button>
-          </div>
-        )}
-      />
-
-      <div className="ao-page max-w-[1600px] space-y-3 py-4 md:py-6">
-        <div className="flex items-start gap-2 rounded-[var(--radius)] border border-[var(--amber)]/35 bg-[var(--amber)]/10 px-3 py-2 text-xs text-[var(--ink-dim)]">
-          <FileClock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--amber)]" />
-          <div>
-            <strong className="text-[var(--amber)]">MODO SOMBRA.</strong>{' '}
+    <>
+        <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-[var(--amber)]/35 bg-[var(--amber)]/10 px-3 py-2 text-xs text-[var(--ink-dim)]">
+          <FileClock className="h-4 w-4 shrink-0 text-[var(--amber)]" />
+          <div className="min-w-0 flex-1">
+            <strong className="text-[var(--amber)]">Modo sombra.</strong>{' '}
             Aquí no se emite ni se reserva numeración fiscal. Holded sigue siendo el documento activo mientras validamos cantidades, precios e impuestos.
           </div>
+          <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
+            <RefreshCw className={cn('h-3.5 w-3.5', query.isFetching && 'animate-spin')} />
+            Actualizar
+          </Button>
         </div>
 
         <VerifactuPruebas />
@@ -356,11 +371,9 @@ export function FacturacionPage() {
             </div>
           )}
         </div>
-      </div>
 
       {selected && <BorradorModal row={selected} onClose={() => setSelectedId(null)} />}
-      {mostrarRetirada && <RetiradaModal onClose={() => setMostrarRetirada(false)} />}
-    </div>
+    </>
   )
 }
 
@@ -393,7 +406,7 @@ function totalEditable(linea: LineaEditable): number | null {
 function validarLinea(linea: LineaEditable): string | null {
   if (!linea.descripcion.trim()) return 'La descripción no puede estar vacía.'
   if (!linea.unidad.trim()) return `Falta la unidad en ${linea.descripcion}.`
-  if (!Number.isFinite(Number(linea.cantidad)) || Number(linea.cantidad) <= 0) return `Cantidad inválida en ${linea.descripcion}.`
+  if (!Number.isFinite(Number(linea.cantidad)) || Number(linea.cantidad) < 0) return `Cantidad inválida en ${linea.descripcion}.`
   if (linea.precio_unitario.trim() !== '' && (!Number.isFinite(Number(linea.precio_unitario)) || Number(linea.precio_unitario) < 0)) return `Precio inválido en ${linea.descripcion}.`
   for (const [label, value] of [['descuento', linea.descuento_pct], ['IVA', linea.iva_pct], ['recargo', linea.recargo_equivalencia_pct]]) {
     if (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100) return `${label} inválido en ${linea.descripcion}.`
@@ -845,7 +858,7 @@ function BorradorModalContent({
                       <tr key={linea.id} className={cn(dirty.has(linea.id) && 'bg-[var(--amber)]/[.06]')}>
                         <td className="px-2 py-1 text-right font-mono text-[var(--ink-mute)]">{index + 1}</td>
                         <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} value={linea.descripcion} onChange={(event) => update(linea.id, { descripcion: event.target.value })} className={cn(inputClass, 'w-full disabled:cursor-not-allowed disabled:opacity-60')} /></td>
-                        <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} type="number" step="0.001" min="0.001" value={linea.cantidad} onChange={(event) => update(linea.id, { cantidad: event.target.value })} className={cn(inputClass, 'w-full text-right tabular-nums disabled:cursor-not-allowed disabled:opacity-60')} /></td>
+                        <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} type="number" step="0.001" min="0" value={linea.cantidad} onChange={(event) => update(linea.id, { cantidad: event.target.value })} className={cn(inputClass, 'w-full text-right tabular-nums disabled:cursor-not-allowed disabled:opacity-60')} /></td>
                         <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} value={linea.unidad} onChange={(event) => update(linea.id, { unidad: event.target.value })} className={cn(inputClass, 'w-full disabled:cursor-not-allowed disabled:opacity-60')} /></td>
                         <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} type="number" step="0.000001" min="0" value={linea.precio_unitario} placeholder="Pend." onChange={(event) => update(linea.id, { precio_unitario: event.target.value })} className={cn(inputClass, 'w-full text-right tabular-nums disabled:cursor-not-allowed disabled:opacity-60', !linea.precio_unitario && 'border-[var(--coral)]/50')} /></td>
                         <td className="px-2 py-1"><input disabled={bloqueadoPorCierre || busy} type="number" step="0.01" min="0" max="100" value={linea.descuento_pct} onChange={(event) => update(linea.id, { descuento_pct: event.target.value })} className={cn(inputClass, 'w-full text-right tabular-nums disabled:cursor-not-allowed disabled:opacity-60')} /></td>

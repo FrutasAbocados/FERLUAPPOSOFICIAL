@@ -80,7 +80,7 @@ const fechaLarga = (iso: string) => new Intl.DateTimeFormat('es-ES', {
 const fechaCorta = (iso: string) => new Intl.DateTimeFormat('es-ES', {
   day: 'numeric', month: 'short', timeZone: 'UTC',
 }).format(new Date(`${iso}T00:00:00Z`))
-const SUBTIPO: Record<string, string> = { invoice: 'Factura', salesreceipt: 'Ticket', waybill: 'Albarán' }
+const SUBTIPO: Record<string, string> = { invoice: 'Factura', salesreceipt: 'Ticket', waybill: 'Albarán', creditnote: 'Rectificativa' }
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 // Helvetica estándar = WinAnsi: se quitan caracteres que no puede codificar.

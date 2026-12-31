@@ -54,7 +54,7 @@ export function ManagerPage() {
       <PageTopbar
         breadcrumb="ANALÍTICA · MANAGER"
         title="Manager"
-        subtitle="Análisis de ventas y compras en directo desde Holded · margen real con coste por línea."
+        subtitle="Ventas y compras en directo, con margen real y coste por línea."
       />
       <div className="ao-page py-5 md:py-7">
 

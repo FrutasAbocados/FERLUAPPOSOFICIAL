@@ -15,6 +15,8 @@ import {
   type TipoDocHolded,
   type TipoFactura,
 } from '../lib/types'
+import { useEmisionPropiaActiva } from '../lib/nave'
+import { NuevoContacto } from './NuevoContacto'
 import {
   useActualizarClientePedido,
   useCrearClientePedido,
@@ -68,6 +70,7 @@ export function ClienteModal({ cliente, onClose, onSaved, nombreInicial }: Props
     return cliente ? base : { ...base, nombre: nombreInicial?.trim() ?? '' }
   })
 
+  const propia = useEmisionPropiaActiva().data === true
   const crear = useCrearClientePedido()
   const actualizar = useActualizarClientePedido()
   const pending = crear.isPending || actualizar.isPending
@@ -198,8 +201,8 @@ export function ClienteModal({ cliente, onClose, onSaved, nombreInicial }: Props
 
           {form.tipo_factura === 'HOLDED' && (
             <Field
-              label="Documento Holded"
-              hint="Cuando subas el pedido a Holded, se creará este tipo de documento."
+              label={propia ? 'Documento' : 'Documento Holded'}
+              hint={propia ? 'Lo que sale al confirmar el pedido.' : 'Cuando subas el pedido a Holded, se creará este tipo de documento.'}
             >
               <Select
                 value={form.holded_doc_type ?? ''}
@@ -231,13 +234,15 @@ export function ClienteModal({ cliente, onClose, onSaved, nombreInicial }: Props
           </Field>
 
           <Field
-            label="Vincular a Holded"
-            hint="Busca por nombre del contacto en Holded y selecciónalo. Imprescindible para subir pedidos a Holded."
+            label={propia ? 'Datos de factura' : 'Vincular a Holded'}
+            hint={propia ? 'Busca el cliente o créalo con su NIF. Sin esto no sale la factura.' : 'Busca por nombre del contacto en Holded y selecciónalo. Imprescindible para subir pedidos a Holded.'}
           >
             <HoldedContactPicker
               value={form.holded_contact_id}
               onChange={(v) => setForm(f => ({ ...f, holded_contact_id: v }))}
               nombrePedidoWa={form.nombre}
+              propia={propia}
+              clienteId={cliente?.id ?? null}
             />
           </Field>
 
@@ -274,8 +279,10 @@ export function ClienteModal({ cliente, onClose, onSaved, nombreInicial }: Props
 }
 
 function HoldedContactPicker({
-  value, onChange, nombrePedidoWa,
+  value, onChange, nombrePedidoWa, propia, clienteId,
 }: {
+  propia: boolean
+  clienteId: string | null
   value: string | null
   onChange: (v: string | null) => void
   /** Nombre del cliente WA — se usa como query inicial para sugerir matches. */
@@ -361,7 +368,7 @@ function HoldedContactPicker({
         value={q}
         onFocus={() => setOpen(true)}
         onChange={(e) => { setQ(e.target.value); setOpen(true) }}
-        placeholder={`Buscar contacto Holded… (sugerencia: "${nombrePedidoWa.slice(0, 30)}")`}
+        placeholder={`Buscar contacto${propia ? '' : ' Holded'}… (sugerencia: "${nombrePedidoWa.slice(0, 30)}")`}
       />
       {open && queryActiva.length >= 2 && (
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
@@ -369,7 +376,7 @@ function HoldedContactPicker({
             <div className="px-2 py-1.5 text-xs text-[var(--color-ink-3)]">Buscando…</div>
           ) : (sugerencias.data ?? []).length === 0 ? (
             <div className="px-2 py-1.5 text-xs text-[var(--color-primary)]">
-              Sin coincidencias en Holded. Crea primero el contacto en Holded o cambia el nombre del cliente WA.
+              {propia ? 'Sin coincidencias. Créalo aquí debajo.' : 'Sin coincidencias en Holded. Crea primero el contacto en Holded o cambia el nombre del cliente WA.'}
             </div>
           ) : (
             <ul className="max-h-56 overflow-y-auto">
@@ -391,6 +398,7 @@ function HoldedContactPicker({
           )}
         </div>
       )}
+      {propia && <NuevoContacto esCliente nombre={nombrePedidoWa} clienteId={clienteId} onCreado={(c) => { onChange(c.id); setQ(''); setOpen(false) }} />}
     </div>
   )
 }

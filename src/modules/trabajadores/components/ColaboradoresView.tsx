@@ -159,7 +159,7 @@ export function ColaboradoresView() {
 
   return (
     <section className="ao-card mb-5 p-4">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-2">
           <Users className="h-4 w-4 text-[var(--color-primary-2)]" />
           <h2 className="text-sm font-semibold text-[var(--color-ink)]">Colaboradores</h2>

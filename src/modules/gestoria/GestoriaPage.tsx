@@ -26,7 +26,11 @@ import {
   gestoriaDocumentKey,
   gestoriaRowHasDocument,
 } from './lib/combinarDocumentos'
-import { createGestoriaDocumentUrl, useGestoriaDatos } from './lib/queries'
+import { createGestoriaDocumentUrl, pdfFacturaPropia, useGestoriaDatos } from './lib/queries'
+import { BancoPanel } from './BancoPanel'
+import { PaqueteMesPanel } from './PaqueteMesPanel'
+import { ResumenIvaPanel } from './ResumenIvaPanel'
+import { useAuth } from '@/shared/auth/useAuth'
 import {
   DOCUMENT_COLUMNS,
   LINE_COLUMNS,
@@ -86,6 +90,8 @@ export function GestoriaPage() {
   const [selectedDocuments, setSelectedDocuments] = useState<Set<string>>(new Set())
   const [bundling, setBundling] = useState<{ current: number; total: number } | null>(null)
   const query = useGestoriaDatos(filters)
+  const { profile } = useAuth()
+  const esAdminFull = profile?.role === 'admin_full'
 
   const availableColumns = columnsForLevel(filters.nivel)
   const selectedKeys = selected[filters.nivel]
@@ -96,6 +102,7 @@ export function GestoriaPage() {
     if (!needle) return query.data ?? []
     return (query.data ?? []).filter((row) => (
       row.tercero.toLocaleLowerCase('es').includes(needle)
+      || row.nif.toLocaleLowerCase('es').includes(needle)
       || row.numero.toLocaleLowerCase('es').includes(needle)
       || row.descripcion.toLocaleLowerCase('es').includes(needle)
       || row.sku.toLocaleLowerCase('es').includes(needle)
@@ -198,6 +205,30 @@ export function GestoriaPage() {
     }
   }
 
+  const handleFacturaPropia = async (id: string, fileName: string, downloadFile: boolean) => {
+    // La pestaña se abre en el mismo clic; si no, el navegador la bloquea.
+    const ventana = downloadFile ? null : window.open('', '_blank')
+    setOpeningFile(id)
+    try {
+      const url = URL.createObjectURL(new Blob([new Uint8Array(await pdfFacturaPropia(id))], { type: 'application/pdf' }))
+      if (ventana) ventana.location.href = url
+      else {
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = fileName
+        document.body.appendChild(anchor)
+        anchor.click()
+        anchor.remove()
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 120_000)
+    } catch (error) {
+      ventana?.close()
+      toast({ title: 'No se pudo abrir la factura', description: errorMessage(error), variant: 'error' })
+    } finally {
+      setOpeningFile(null)
+    }
+  }
+
   const toggleDocument = (row: GestoriaFila) => {
     const key = gestoriaDocumentKey(row)
     setSelectedDocuments((current) => {
@@ -261,6 +292,8 @@ export function GestoriaPage() {
           </div>
         </div>
 
+        <PaqueteMesPanel />
+
         <section className="ao-panel p-4">
           <div className="mb-3 flex items-center gap-2">
             <Filter className="h-4 w-4 text-[var(--mint)]" />
@@ -301,7 +334,7 @@ export function GestoriaPage() {
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Número, tercero, concepto…"
+                  placeholder="Número, tercero, NIF, concepto…"
                   className="pl-9"
                 />
               </div>
@@ -482,16 +515,16 @@ export function GestoriaPage() {
                       ))}
                       {filters.nivel === 'documentos' && (
                         <td className="whitespace-nowrap border-b border-[var(--line)] px-3 py-2">
-                          {row.pdf_path == null && row.foto_paths.length === 0 ? (
+                          {!gestoriaRowHasDocument(row) ? (
                             <span className="text-[var(--ink-mute)]">No guardado</span>
                           ) : (
                             <div className="flex items-center gap-1">
-                              {row.pdf_path && (
+                              {(row.documento_id || row.pdf_path) && (
                                 <>
                                   <button
                                     type="button"
                                     className="inline-flex h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--line)] px-2 text-[var(--mint)] hover:bg-[var(--mint-glow)]"
-                                    onClick={() => void handleDocument(row.pdf_path!, `Factura-${row.numero || 'sin-numero'}.pdf`, false)}
+                                    onClick={() => void (row.documento_id ? handleFacturaPropia(row.documento_id, `Factura-${row.numero}.pdf`, false) : handleDocument(row.pdf_path!, `Factura-${row.numero || 'sin-numero'}.pdf`, false))}
                                     disabled={openingFile !== null}
                                     title="Abrir PDF"
                                   >
@@ -500,7 +533,7 @@ export function GestoriaPage() {
                                   <button
                                     type="button"
                                     className="grid h-7 w-7 place-items-center rounded-[var(--radius-sm)] border border-[var(--line)] text-[var(--ink-dim)] hover:text-[var(--mint)]"
-                                    onClick={() => void handleDocument(row.pdf_path!, `Factura-${row.numero || 'sin-numero'}.pdf`, true)}
+                                    onClick={() => void (row.documento_id ? handleFacturaPropia(row.documento_id, `Factura-${row.numero}.pdf`, true) : handleDocument(row.pdf_path!, `Factura-${row.numero || 'sin-numero'}.pdf`, true))}
                                     disabled={openingFile !== null}
                                     aria-label="Descargar PDF"
                                     title="Descargar PDF"
@@ -544,6 +577,9 @@ export function GestoriaPage() {
             </div>
           )}
         </section>
+
+        <ResumenIvaPanel desde={filters.desde} hasta={filters.hasta} />
+        {esAdminFull && <BancoPanel desde={filters.desde} hasta={filters.hasta} />}
 
         <div className="flex items-center gap-2 pb-2 text-xs text-[var(--ink-mute)]">
           <Download className="h-3.5 w-3.5" />

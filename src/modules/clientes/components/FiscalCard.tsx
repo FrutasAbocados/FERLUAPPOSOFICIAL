@@ -105,7 +105,7 @@ export function FiscalCard({ name, contactIds }: { name: string; contactIds: str
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   if (contactIds.length === 0) {
-    return <EmptyCard message="Este cliente no tiene contacto Holded asociado; vincúlalo antes de crear su ficha fiscal." />
+    return <EmptyCard message="Este cliente no tiene datos de factura. Entra en Pedidos → Clientes, ábrelo y búscalo o créalo con su NIF." />
   }
 
   if (fiscales.isLoading) {
@@ -124,7 +124,7 @@ export function FiscalCard({ name, contactIds }: { name: string; contactIds: str
             <Building2 className="h-4 w-4 text-[var(--color-primary)]" />
             Sin ficha fiscal propia
           </div>
-          <p className="mt-1 text-xs text-[var(--color-ink-3)]">Puedes crearla desde el contacto Holded ya vinculado.</p>
+          <p className="mt-1 text-xs text-[var(--color-ink-3)]">Créala y completa los datos que falten.</p>
         </div>
         {canManage && (
           <Button
