@@ -48,6 +48,8 @@ const queryClient = new QueryClient({
       staleTime: 30_000,
       gcTime: 30 * 60_000,
       refetchOnWindowFocus: false,
+      // Una consulta cortada por lenta no se repite sola: con la base cargada solo la carga más.
+      retry: (fallos, error) => fallos < 3 && (error as { code?: string }).code !== '57014',
     },
   },
 })

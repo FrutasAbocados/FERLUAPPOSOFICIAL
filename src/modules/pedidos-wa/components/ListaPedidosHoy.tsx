@@ -360,11 +360,14 @@ function PedidoCard({ pedido, log }: { pedido: Pedido; log: HoldedLastLog | null
               )}
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--color-ink-2)]">
-              <span className="inline-flex items-center gap-1">
-                <Truck className="h-3 w-3" />
-                {cliente ? REPARTIDOR_LABEL[cliente.repartidor] : '—'}
-              </span>
-              {cliente?.horario && (
+              {/* Quién lo lleva y a qué hora lo dice «Ruta»: lo de la ficha es lo de Holded. */}
+              {!propia && (
+                <span className="inline-flex items-center gap-1">
+                  <Truck className="h-3 w-3" />
+                  {cliente ? REPARTIDOR_LABEL[cliente.repartidor] : '—'}
+                </span>
+              )}
+              {!propia && cliente?.horario && (
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" /> {cliente.horario}
                 </span>
@@ -382,12 +385,14 @@ function PedidoCard({ pedido, log }: { pedido: Pedido; log: HoldedLastLog | null
         </button>
 
         <div className="flex shrink-0 items-center gap-2">
-          <span className={cn(
-            'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-            ESTADO_STYLE[pedido.estado],
-          )}>
-            {ESTADO_LABEL[pedido.estado]}
-          </span>
+          {!(propia && pedido.estado === 'confirmado') && (
+            <span className={cn(
+              'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
+              ESTADO_STYLE[pedido.estado],
+            )}>
+              {ESTADO_LABEL[pedido.estado]}
+            </span>
+          )}
           {siguiente && (
             <Button
               size="sm"

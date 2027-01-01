@@ -11,7 +11,7 @@ import { compartirPdf, imprimirPdf } from '../lib/exportacion/albaranA4Imprimir'
 import { diaInicial, leerHora, lineaRuta, papelRuta, sumarDias, type RutaPersona as Ruta } from '../lib/hojaRuta'
 import { hoyMadrid, useCambiarParadas, useEmisionPropiaActiva, useGuardarAviso, useOrdenarRuta, type NavePedido } from '../lib/nave'
 import { preparado, useRutas } from '../lib/rutas'
-import { SelectorRepartidor } from './SelectorRepartidor'
+import { SelectorRepartidor, TodoElReparto } from './SelectorRepartidor'
 import { TareasNave } from './TareasNave'
 
 type RutaPersona = Ruta<NavePedido>
@@ -172,6 +172,7 @@ export function HojaRutaDia() {
           Reparto del
           <input type="date" value={fecha} onChange={(e) => { if (e.target.value) setFecha(e.target.value) }} className="h-10 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]" />
         </label>
+        {esAdmin && rutas.some((r) => r.paradas.length) && <TodoElReparto pedidos={rutas.flatMap((r) => r.paradas)} fecha={fecha} />}
         <span className="ml-auto"><BotonRuta key={clave(rutas, fecha)} rutas={rutas} generales={generales} fecha={fecha} texto="Imprimir todas" grande /></span>
       </div>
       {cargando ? (

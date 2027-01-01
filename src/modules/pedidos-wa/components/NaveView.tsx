@@ -13,7 +13,7 @@ import { euros } from '@/shared/lib/format'
 import { toast } from '@/shared/lib/toast'
 import { pesoRaro } from '../lib/pesoRaro'
 import { cambiarSigno, leerCantidad, leerServido, medidaLinea, teclear } from '../lib/servido'
-import { compartirPdf, imprimirDocumentos } from '../lib/exportacion/albaranA4Imprimir'
+import { useImprimir } from '../lib/exportacion/useImprimir'
 import {
   documentosDelPedido,
   hoyMadrid,
@@ -262,18 +262,20 @@ function PedidoNave({
 /** «NADA» de la hoja: se prepara, pero no lleva factura. Solo para lo que no se cobra. */
 function SelectorDocumento({ pedido }: { pedido: NavePedido }) {
   const marcar = useMarcarSinFactura()
+  async function cambiar(motivo: MotivoSinFactura | null) {
+    // Ya pesado, quitar el motivo saca la factura o el albarán en ese momento.
+    if (!motivo && pedido.guardado_at && !await confirm({ title: `¿Emitir el documento de ${pedido.cliente}?`, description: 'Ya está pesado: sale con su número y no se puede borrar.', confirmLabel: 'Emitir', cancelLabel: 'No' })) return
+    marcar.mutate({ pedidoId: pedido.id, motivo }, {
+      onSuccess: (r) => { if (r.emision_pendiente) toast({ variant: 'error', title: 'Sin número todavía', description: String(r.emision_pendiente) }) },
+      onError: (err) => toast({ variant: 'error', title: 'No se cambió', description: errorMessage(err) }),
+    })
+  }
   return (
     <select
       value={pedido.sin_factura ?? ''}
       disabled={marcar.isPending}
       aria-label={`Documento de ${pedido.cliente}`}
-      onChange={(e) => marcar.mutate(
-        { pedidoId: pedido.id, motivo: (e.target.value || null) as MotivoSinFactura | null },
-        {
-          onSuccess: (r) => { if (r.emision_pendiente) toast({ variant: 'error', title: 'Sin número todavía', description: String(r.emision_pendiente) }) },
-          onError: (err) => toast({ variant: 'error', title: 'No se cambió', description: errorMessage(err) }),
-        },
-      )}
+      onChange={(e) => void cambiar((e.target.value || null) as MotivoSinFactura | null)}
       className="h-9 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]"
     >
       <option value="">Con factura o albarán</option>
@@ -283,21 +285,7 @@ function SelectorDocumento({ pedido }: { pedido: NavePedido }) {
 }
 
 function BotonImprimir({ ids, texto = 'Imprimir' }: { ids: string[]; texto?: string }) {
-  const [cargando, setCargando] = useState(false)
-  // Solo en iPhone, si el PDF tardó: el segundo toque lo abre al momento.
-  const [listo, setListo] = useState<File | null>(null)
-  async function imprimir() {
-    setCargando(true)
-    try {
-      if (listo) {
-        if (await compartirPdf(listo)) setListo(null)
-      } else setListo(await imprimirDocumentos(async () => (await Promise.all(ids.map(documentosDelPedido))).flat()))
-    } catch (e) {
-      toast({ variant: 'error', title: 'No se pudo imprimir', description: errorMessage(e) })
-    } finally {
-      setCargando(false)
-    }
-  }
+  const { imprimir, cargando, listo } = useImprimir(async () => (await Promise.all(ids.map(documentosDelPedido))).flat())
   return (
     <button
       type="button"
@@ -350,9 +338,15 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
     guardarPesos(clave, pedido.veces, nuevos)
     return nuevos
   })
-  const [precios, setPrecios] = useState<Record<string, string>>(() =>
-    Object.fromEntries(pedido.lineas.flatMap((l) => (l.precio_manual !== null ? [[l.id, String(l.precio_manual).replace('.', ',')]] : []))),
-  )
+  const [precios, setPrecios] = useState<Record<string, string>>(() => ({
+    ...Object.fromEntries(pedido.lineas.flatMap((l) => (l.precio_manual !== null ? [[l.id, String(l.precio_manual).replace('.', ',')]] : []))),
+    ...leerPesos(`${clave}:precio`, pedido.veces),
+  }))
+  const ponerPrecio = (id: string, v: string) => {
+    guardarPesos(`${clave}:precio`, pedido.veces, { ...leerPesos(`${clave}:precio`, pedido.veces), [id]: v })
+    setPrecios((x) => ({ ...x, [id]: v }))
+  }
+  const olvidar = () => { guardarPesos(clave, 0, null); guardarPesos(`${clave}:precio`, 0, null) }
   const [revisando, setRevisando] = useState(false)
   const [anadiendo, setAnadiendo] = useState(false)
   const [cambiando, setCambiando] = useState<string | null>(null)
@@ -430,7 +424,7 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
     }))
     try {
       const albaran = await guardar.mutateAsync({ pedidoId: pedido.id, lineas, veces: pedido.veces })
-      guardarPesos(clave, 0, null)
+      olvidar()
       setValores({})
       const sinPrecio = albaran.lineas.filter((l) => l.sin_precio && l.cantidad !== 0).length
       if (sinPrecio) toast({ variant: 'error', title: `Peso guardado. Falta el precio de ${sinPrecio === 1 ? 'un producto' : `${sinPrecio} productos`}`, description: 'Ponlo y confirma otra vez.' })
@@ -480,8 +474,13 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
                   placeholder="precio"
                   value={precios[l.id] ?? fmtPrecio(l.precio)}
                   onFocus={(e) => e.target.select()}
-                  onBlur={() => { if (precios[l.id] !== undefined && !precios[l.id].trim()) setPrecios(Object.fromEntries(Object.entries(precios).filter(([id]) => id !== l.id))) }}
-                  onChange={(e) => setPrecios({ ...precios, [l.id]: e.target.value })}
+                  onBlur={() => {
+                    if (precios[l.id] === undefined || precios[l.id].trim()) return
+                    const sin = (x: Record<string, string>) => Object.fromEntries(Object.entries(x).filter(([id]) => id !== l.id))
+                    guardarPesos(`${clave}:precio`, pedido.veces, sin(leerPesos(`${clave}:precio`, pedido.veces)))
+                    setPrecios(sin(precios))
+                  }}
+                  onChange={(e) => ponerPrecio(l.id, e.target.value)}
                   className={`h-full w-full min-w-0 rounded-md bg-transparent pl-1 text-right text-base tabular-nums ${falta ? 'text-[var(--ink-mute)] line-through' : flojo ? 'text-[var(--amber)]' : 'text-[var(--ink)]'}`}
                 />
                 <span aria-hidden className="pl-0.5 text-xs text-[var(--ink-mute)]">€</span>
@@ -545,7 +544,7 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
             {pendientes.length} sin pesar
           </button>
         )}
-        {onCancelar && <button type="button" onClick={() => { guardarPesos(clave, 0, null); onCancelar() }} className="h-12 px-3 text-sm text-[var(--ink-dim)]">Cancelar</button>}
+        {onCancelar && <button type="button" onClick={() => { olvidar(); onCancelar() }} className="h-12 px-3 text-sm text-[var(--ink-dim)]">Cancelar</button>}
         <button
           type="button"
           onClick={() => void confirmar()}

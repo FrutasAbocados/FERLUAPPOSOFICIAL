@@ -449,6 +449,8 @@ function WhatsappRow({ fecha, row }: { fecha: string; row: WhatsappFila }) {
       <td className="min-w-[430px] px-3 py-2 align-top">
         <textarea
           defaultValue={row.pedido}
+          readOnly={!!row.pedido_id}
+          title={row.pedido_id ? 'Ya está pasado: cámbialo en «Del día»' : undefined}
           onBlur={(e) => {
             const value = e.currentTarget.value.trim()
             if (value !== row.pedido) commit({ pedido: value, estado: row.estado === 'error' ? 'revisar' : row.estado })
@@ -460,6 +462,8 @@ function WhatsappRow({ fecha, row }: { fecha: string; row: WhatsappFila }) {
       <td className="min-w-[300px] px-3 py-2 align-top">
         <textarea
           defaultValue={row.faltas ?? ''}
+          readOnly={!!row.pedido_id}
+          title={row.pedido_id ? 'Ya está pasado: cámbialo en «Del día»' : undefined}
           onBlur={(e) => {
             const value = e.currentTarget.value.trim() || null
             if (value !== (row.faltas ?? null)) commit({ faltas: value })

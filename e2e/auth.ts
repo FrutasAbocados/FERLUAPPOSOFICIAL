@@ -34,8 +34,6 @@ export async function loginAdmin(page: Page): Promise<void> {
     await expect(appShell).toBeVisible({ timeout: 30_000 })
   }
 
-  // Validación estable de sesión admin: el módulo Manager debe cargar.
-  await page.goto('/manager', { waitUntil: 'domcontentloaded' })
+  // Sesión de administración: el menú enseña Manager. Sin abrirlo: carga la base real y lo hacía cada prueba.
   await expect(page.getByRole('link', { name: /^Manager$/ }).first()).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('ANALÍTICA · MANAGER')).toBeVisible({ timeout: 30_000 })
 }

@@ -51,7 +51,7 @@ export function TareasNave({ fecha, esAdmin, soloDe }: { fecha: string; esAdmin:
           <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} placeholder="Nueva tarea" className="h-9 min-w-40 flex-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]" />
           <select aria-label="Para quién" value={quien} onChange={(e) => setQuien(e.target.value)} className="h-9 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]">
             <option value="">Todos</option>
-            {equipo.map((e) => <option key={e.id} value={e.id}>{e.alias || e.nombre}</option>)}
+            {equipo.filter((e) => e.activo && e.orden > 0).map((e) => <option key={e.id} value={e.id}>{e.alias || e.nombre}</option>)}
           </select>
           <button type="submit" disabled={!texto.trim() || accion.isPending} className="inline-flex h-9 items-center gap-1 rounded-md border border-[var(--line)] px-3 text-xs font-semibold text-[var(--ink)] disabled:opacity-40">
             <Plus className="h-3.5 w-3.5" /> Añadir

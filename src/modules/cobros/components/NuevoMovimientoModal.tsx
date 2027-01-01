@@ -1,3 +1,4 @@
+import { leerImporte } from '@/shared/lib/format'
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
@@ -54,8 +55,11 @@ function NuevoMovimientoForm({ tipo, clienteId, onClose }: FormProps) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const imp = parseFloat(importe.replace(',', '.'))
-    if (!Number.isFinite(imp) || imp <= 0) return
+    const imp = leerImporte(importe)
+    if (imp === null || imp <= 0) {
+      setSubmitError('Revisa el importe.')
+      return
+    }
 
     setSubmitError(null)
     try {

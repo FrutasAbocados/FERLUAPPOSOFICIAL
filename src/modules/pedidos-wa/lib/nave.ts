@@ -178,14 +178,14 @@ export function useCambiarLinea(fechaReparto: string) {
 export function useAsignarRepartidor(fechaReparto: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (input: { pedidoId: string; empleadoId: string | null }) => {
-      const { error } = await supabase.rpc('pedidos_wa_nave_asignar', {
-        p_pedido_id: input.pedidoId,
-        p_empleado_id: input.empleadoId,
-      })
-      if (error) throw error
+    mutationFn: async (input: { pedidos: string[]; empleadoId: string | null }) => {
+      for (const id of input.pedidos) {
+        const { error } = await supabase.rpc('pedidos_wa_nave_asignar', { p_pedido_id: id, p_empleado_id: input.empleadoId })
+        if (error) throw error
+      }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+    // También si falla a medias: que se vea quién lleva cada uno.
+    onSettled: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
   })
 }
 

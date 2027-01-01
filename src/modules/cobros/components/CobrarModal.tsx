@@ -1,3 +1,4 @@
+import { leerImporte } from '@/shared/lib/format'
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
@@ -50,9 +51,9 @@ function CobrarForm({ movimiento: m, onClose }: FormProps) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const imp = parseFloat(importe.replace(',', '.'))
-    if (!Number.isFinite(imp) || imp === 0) {
-      setError('El importe no puede ser 0.')
+    const imp = leerImporte(importe)
+    if (!imp) {
+      setError(imp === null ? 'Revisa el importe: no se entiende.' : 'El importe no puede ser 0.')
       return
     }
     if (esAbono) {
