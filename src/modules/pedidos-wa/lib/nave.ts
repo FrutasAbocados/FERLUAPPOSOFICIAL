@@ -1,3 +1,4 @@
+import type { ListaCamara } from './camara'
 import type { Habitual } from './pesoRaro'
 import { useMemo } from 'react'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -374,6 +375,13 @@ export function useGuardarAviso(fechaReparto: string) {
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
   })
+}
+
+/** Lo que hay que sacar de la cámara para un reparto. */
+export async function leerListaCamara(fecha: string): Promise<ListaCamara> {
+  const { data, error } = await supabase.rpc('pedidos_wa_lista_camara', { p_fecha_reparto: fecha })
+  if (error) throw error
+  return data as ListaCamara
 }
 
 export function useGuardarInventarioNave(fecha: string) {

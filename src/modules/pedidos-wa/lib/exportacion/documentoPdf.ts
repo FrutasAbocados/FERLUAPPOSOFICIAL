@@ -67,7 +67,7 @@ function pintar(pdf: jsPDF, a: AlbaranValorado, logo: Uint8Array | null) {
     ;[emisor.nombre, `NIF ${emisor.nif}`, direccionDe(emisor)].filter(Boolean).forEach((s, i) => texto(s, xe, y + 13.6 + i * 3.8, { tam: 8, color: gris }))
   }
   texto(titulo, der, y + 11, { tam: titulo.length > 14 ? 17 : 21, negrita: true, color: VERDE, derecha: true })
-  texto(a.numero ?? 'Sin número', der, y + 17.5, { tam: 12, derecha: true })
+  if (a.numero || !a.sin_membrete) texto(a.numero ?? 'Sin número', der, y + 17.5, { tam: 12, derecha: true })
   y += 29
   for (const [desde, hasta, color] of [[0, 0.62, VERDE], [0.62, 0.84, LIMA], [0.84, 1, NARANJA]] as [number, number, Color][]) {
     pdf.setFillColor(...color).rect(M + ANCHO * desde, y, ANCHO * (hasta - desde), 1.6, 'F')
@@ -81,7 +81,7 @@ function pintar(pdf: jsPDF, a: AlbaranValorado, logo: Uint8Array | null) {
   const caja = xd - 6 - M
   const datos = [
     ...partir(c.nombre, caja - 8, 12, true).map((s) => ({ s, tam: 12, negrita: true, alto: 5.2 })),
-    ...[c.comercial && c.comercial !== c.nombre ? c.comercial : '', c.nif ? `NIF ${c.nif}` : 'SIN NIF', direccionDe(c)]
+    ...[c.comercial && c.comercial !== c.nombre ? c.comercial : '', c.nif ? `NIF ${c.nif}` : a.sin_membrete ? '' : 'SIN NIF', direccionDe(c)]
       .filter(Boolean).flatMap((s) => partir(s, caja - 8)).map((s) => ({ s, tam: 9, negrita: false, alto: 4.4 })),
   ]
   const altoCaja = datos.reduce((s, d) => s + d.alto, 0) + 9

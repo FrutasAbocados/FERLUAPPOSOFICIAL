@@ -3,14 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Check, ChevronDown, ChevronRight, GripVertical, Loader2, Pencil, Printer, ShoppingCart, TriangleAlert, Truck } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, GripVertical, Loader2, Pencil, Printer, ShoppingCart, Snowflake, TriangleAlert, Truck } from 'lucide-react'
 import { useAuth } from '@/shared/auth/useAuth'
 import { errorMessage } from '@/shared/lib/errors'
 import { eurosShort } from '@/shared/lib/format'
 import { toast } from '@/shared/lib/toast'
 import { compartirPdf, imprimirPdf } from '../lib/exportacion/albaranA4Imprimir'
 import { diaInicial, importeAprox, leerHora, lineaRuta, papelRuta, sumarDias, type RutaPersona as Ruta } from '../lib/hojaRuta'
-import { hoyMadrid, useCambiarParadas, useEmisionPropiaActiva, useGuardarAviso, useOrdenarRuta, type NavePedido } from '../lib/nave'
+import { hoyMadrid, leerListaCamara, useCambiarParadas, useEmisionPropiaActiva, useGuardarAviso, useOrdenarRuta, type NavePedido } from '../lib/nave'
 import { preparado, useRutas } from '../lib/rutas'
 import { EliminarPedido } from './EliminarPedido'
 import { CambiosReparto, SelectorRepartidor, TodoElReparto } from './SelectorRepartidor'
@@ -165,6 +165,19 @@ function Parada({ pedido, n, ultima, onAbrir }: { pedido: NavePedido; n: number;
 }
 
 function BotonRuta({ rutas, generales, fecha, grande = false, texto = 'Imprimir' }: { rutas: RutaPersona[]; generales: string[]; fecha: string; grande?: boolean; texto?: string }) {
+  return <BotonPdf crear={async () => (await import('../lib/exportacion/hojaRutaPdf')).pdfHojaRuta(rutas, generales, fecha)} nombre={`hoja-de-ruta-${fecha}.pdf`}
+    vacio={!rutas.length} texto={texto} clase={grande ? 'h-12 bg-[var(--mint)] px-4 text-sm text-black' : 'h-9 border border-[var(--line)] px-3 text-xs text-[var(--ink)]'} />
+}
+
+/** Lo que hay que sacar de la cámara para todos los pedidos del reparto. Se calcula al pulsar, con lo último que haya. */
+function BotonCamara({ fecha, vacio }: { fecha: string; vacio: boolean }) {
+  return <BotonPdf crear={async () => {
+    const [lista, { pdfCamara }] = await Promise.all([leerListaCamara(fecha), import('../lib/exportacion/camaraPdf')])
+    return pdfCamara(lista, fecha)
+  }} nombre={`camara-${fecha}.pdf`} vacio={vacio} texto="Cámara" icono={<Snowflake className="h-4 w-4" />} clase="h-12 border border-[var(--mint)] px-4 text-sm text-[var(--mint)]" />
+}
+
+function BotonPdf({ crear, nombre, vacio, texto, clase, icono = <Printer className="h-4 w-4" /> }: { crear: () => Promise<Uint8Array>; nombre: string; vacio: boolean; texto: string; clase: string; icono?: ReactNode }) {
   const [cargando, setCargando] = useState(false)
   // Solo en iPhone, si el PDF tardó: el segundo toque lo abre al momento.
   const [listo, setListo] = useState<File | null>(null)
@@ -173,7 +186,7 @@ function BotonRuta({ rutas, generales, fecha, grande = false, texto = 'Imprimir'
     try {
       if (listo) {
         if (await compartirPdf(listo)) setListo(null)
-      } else setListo(await imprimirPdf(async () => (await import('../lib/exportacion/hojaRutaPdf')).pdfHojaRuta(rutas, generales, fecha), `hoja-de-ruta-${fecha}.pdf`))
+      } else setListo(await imprimirPdf(crear, nombre))
     } catch (e) {
       toast({ variant: 'error', title: 'No se pudo imprimir', description: errorMessage(e) })
     } finally {
@@ -181,9 +194,9 @@ function BotonRuta({ rutas, generales, fecha, grande = false, texto = 'Imprimir'
     }
   }
   return (
-    <button type="button" onClick={() => void imprimir()} disabled={cargando || !rutas.length}
-      className={`inline-flex shrink-0 items-center gap-2 rounded-md font-bold disabled:opacity-50 ${grande ? 'h-12 bg-[var(--mint)] px-4 text-sm text-black' : 'h-9 border border-[var(--line)] px-3 text-xs text-[var(--ink)]'}`}>
-      {cargando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />} {listo ? 'Listo: abrir' : texto}
+    <button type="button" onClick={() => void imprimir()} disabled={cargando || vacio}
+      className={`inline-flex shrink-0 items-center gap-2 rounded-md font-bold disabled:opacity-50 ${clase}`}>
+      {cargando ? <Loader2 className="h-4 w-4 animate-spin" /> : icono} {listo ? 'Listo: abrir' : texto}
     </button>
   )
 }
@@ -202,13 +215,14 @@ export function HojaRutaDia() {
           <input type="date" value={fecha} onChange={(e) => { if (e.target.value) setFecha(e.target.value) }} className="h-10 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]" />
         </label>
         {esAdmin && rutas.some((r) => r.paradas.some((p) => !p.cerrado)) && <TodoElReparto pedidos={rutas.flatMap((r) => r.paradas).filter((p) => !p.cerrado)} fecha={fecha} />}
-        <span className="ml-auto flex items-center gap-4">
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-3">
           {esAdmin && rutas.some((r) => r.paradas.length) && (
             <span className="text-right leading-tight" title="Orientativo, con IVA: el precio de cada cliente por lo que suele pesar cada producto">
               <span className="block text-xs text-[var(--ink-dim)]">Valor aproximado</span>
               <b className="text-xl tabular-nums text-[var(--ink)]">{eurosShort(importeAprox(rutas.flatMap((r) => r.paradas)))}</b>
             </span>
           )}
+          <BotonCamara key={`camara${clave(rutas, fecha)}`} fecha={fecha} vacio={!rutas.some((r) => r.paradas.length)} />
           <BotonRuta key={clave(rutas, fecha)} rutas={rutas} generales={generales} fecha={fecha} texto="Imprimir todas" grande />
         </span>
       </div>

@@ -53,3 +53,5 @@ do $$ declare d text := pg_get_functiondef('public.pedidos_wa_resolver_completo_
 SQL
 p < <(sed '/owner to postgres;$/d' supabase/migrations/20270101230000_*.sql)
 p -f tests/nave-borrador/abuelo.sql
+p < <(sed '/owner to postgres;$/d' supabase/migrations/20270102000000_*.sql)
+p -f tests/nave-borrador/camara.sql

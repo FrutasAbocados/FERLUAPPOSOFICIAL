@@ -9,11 +9,12 @@ export type InventarioLeido = {
 }
 
 const NUM = String.raw`\d+(?:[.,]\d+)?(?:/\d+)?`
-const UNIDADES_NAVE: Record<string, string> = { ud: 'unidad', uds: 'unidad', kilo: 'kg', kilos: 'kg' }
+const UNIDADES_NAVE: Record<string, string> = { ud: 'unidad', uds: 'unidad', kilo: 'kg', kilos: 'kg', petit: 'peti', petits: 'peti', malla: 'unidad', mallas: 'unidad' }
 
 /** «Media caja» → «0.5 caja», «3 cajas y media» → «3.5 cajas», «200 g» → «0.2 kg». */
 function cantidadEnCifras(t: string): string {
   return t
+    .replace(/\s+confirmad[oa]s?$/i, '')
     .replace(new RegExp(`^(${NUM})\\s*(\\p{L}+)\\s+y\\s+(?:medi[oa]|1/2)$`, 'iu'), (_, n: string, u: string) => `${Number(n.replace(',', '.')) + 0.5} ${u}`)
     .replace(/^medi[oa]\s+/i, '0.5 ')
     .replace(/^(\d+(?:[.,]\d+)?)\s*(?:g|gr|grs|gramos)$/i, (_, n: string) => `${Number(n.replace(',', '.')) / 1000} kg`)
@@ -46,7 +47,7 @@ export function leerInventario(texto: string, dict: Record<string, string>): Inv
         lineas.push({ producto: dict[nombre.toLowerCase()] ?? nombre[0].toUpperCase() + nombre.slice(1).toLowerCase(), unidad: 'unidad', cantidad: 0, mucho: true })
         continue
       }
-      const partes = m[2].split(/\s*\+\s*/).map(cantidadEnCifras)
+      const partes = m[2].split(/\s*\+\s*|\s+y\s+(?=\d+(?:[.,]\d+)?\s*\p{L})/u).map(cantidadEnCifras)
       if (partes.every((x) => /^\d/.test(x))) for (const x of partes) leer(`${x} ${m[1]}`, l, m[1].trim())
       else dudas.push(l)
       continue

@@ -22,6 +22,7 @@ const EmpleadoVacacionesView = lazy(() => import('./components/EmpleadoVacacione
 const EmpleadoCierreView = lazy(() => import('./components/EmpleadoCierreView').then(m => ({ default: m.EmpleadoCierreView })))
 const EmpleadoTurnosView = lazy(() => import('./components/EmpleadoTurnosView').then(m => ({ default: m.EmpleadoTurnosView })))
 const EmpleadoHorasExtrasView = lazy(() => import('./components/EmpleadoHorasExtrasView').then(m => ({ default: m.EmpleadoHorasExtrasView })))
+const AvisoInventario = lazy(() => import('@/modules/pedidos-wa/components/AvisoInventario').then(m => ({ default: m.AvisoInventario })))
 const HojaRutaEquipo = lazy(() => import('@/modules/pedidos-wa/components/HojaRutaDia').then(m => ({ default: m.HojaRutaEquipo })))
 const InicioEquipo = lazy(() => import('./components/InicioEquipo').then(m => ({ default: m.InicioEquipo })))
 const RuletaPremiosSelfCard = lazy(() => import('./components/RuletaPremiosSelfCard').then(m => ({ default: m.RuletaPremiosSelfCard })))
@@ -87,7 +88,7 @@ export function TrabajadoresOpPage() {
   }
   const setTab = (t: Tab) => {
     setTabActual(t)
-    if (enlace) setSearchParams((p) => { for (const k of ['tab', 'pedido', 'dia', 'hecho']) p.delete(k); return p }, { replace: true })
+    if (enlace) setSearchParams((p) => { for (const k of ['tab', 'pedido', 'dia', 'hecho', 'inventario']) p.delete(k); return p }, { replace: true })
   }
   const previewEmpleado = role === 'admin_full' && searchParams.get('preview') === 'empleado'
   const activeTab = ((tab === 'pedidos_tarde' || tab === 'merma') && !isAdmin)
@@ -145,6 +146,8 @@ function EmpleadoContent({ tab }: { tab: Tab }) {
   const { data: empleado, isLoading } = useEmpleadoPropio()
   const { data: showMerma = false } = useMermaActiva()
   const { data: emisionPropia = false } = useEmisionPropiaActiva()
+  // Desde el aviso se entra de nuevo en «Pedidos», con el cuadro del inventario abierto.
+  const avisoInventario = useSearchParams()[0].get('inventario') ?? ''
   // Apagada, solo administración la ve en la vista previa: nunca dos sistemas a la vez.
   const showNave = emisionPropia || profile?.role === 'admin_full'
   const empTab = TABS_EMPLEADO.includes(tab)
@@ -167,9 +170,10 @@ function EmpleadoContent({ tab }: { tab: Tab }) {
   return (
     <div>
       <Suspense fallback={<TabFallback />}>
+        {showNave && empleado && empTab !== 'dashboard' && <AvisoInventario />}
         {(empTab === 'dashboard' || (!empleado && NECESITA_FICHA.has(empTab))) && <div className="ao-page max-w-3xl py-4"><InicioEquipo /></div>}
         {empTab === 'ruta'         && <div className="ao-page max-w-3xl py-4"><HojaRutaEquipo /></div>}
-        {empTab === 'nave'         && <NaveView />}
+        {empTab === 'nave'         && <NaveView key={avisoInventario} />}
         {empTab === 'turnos'       && empleado && <EmpleadoTurnosView empleado={empleado} />}
         {empTab === 'cierre'       && empleado && <EmpleadoCierreView empleado={empleado} />}
         {empTab === 'incidencias'  && <IncidenciasView autorEmpleadoId={empleado?.id ?? null} />}
