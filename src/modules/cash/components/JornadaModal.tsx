@@ -20,6 +20,7 @@ import {
   useRevisarCierre,
   useVolcarDeudaCierre,
 } from '../lib/repartos-queries'
+import { useCierrePrehecho, type EntregaPrehecha } from '@/modules/trabajadores/lib/cierre-propio-queries'
 import { FacturasPendientes } from './FacturasPendientes'
 import { ClienteBuscador } from './ClienteBuscador'
 import { ClienteNombreInput } from './ClienteNombreInput'
@@ -35,7 +36,8 @@ import type {
   LineaInput,
 } from '../lib/repartos-types'
 
-type LineaUI = LineaInput & { _key: string; _loading?: boolean }
+/** `_falta`: sale de la ruta y aún no se ha dicho cómo ha pagado; no cuenta en ningún sitio hasta entonces. */
+type LineaUI = LineaInput & { _key: string; _loading?: boolean; _falta?: boolean; _habitual?: FormaPago | null }
 type GastoUI = { _key: string; tipo: GastoTipo; concepto: string; importe: number | ''; metodo_pago: GastoMetodo }
 
 const GASTO_TIPOS: { tipo: GastoTipo; label: string }[] = [
@@ -61,6 +63,9 @@ export function JornadaModal({ fecha, jornada, onClose, empleadoIdInicial }: Pro
   // Así el form usa useState lazy y no necesita useEffect de hidratación.
   const lineasExistentes = useJornadaLineas(jornada?.id ?? null)
   const gastosExistentes = useJornadaGastos(jornada?.id ?? null)
+  // Una jornada nueva sale ya con la ruta de quien se elija.
+  const [empleadoNuevo, setEmpleadoNuevo] = useState(empleadoIdInicial ?? '')
+  const prehecho = useCierrePrehecho(fecha, jornada ? null : empleadoNuevo || null)
 
   if (
     jornada &&
@@ -76,18 +81,32 @@ export function JornadaModal({ fecha, jornada, onClose, empleadoIdInicial }: Pro
     )
   }
 
+  if (!jornada && empleadoNuevo && (prehecho.isLoading || (prehecho.isError && !prehecho.data))) {
+    return (
+      <ModalShell onClose={onClose} fecha={fecha} title="Nueva jornada">
+        <div className="flex flex-col items-center justify-center gap-3 p-12 text-sm text-[var(--color-ink-3)]">
+          {prehecho.isLoading ? <><Loader2 className="h-4 w-4 animate-spin" /> Trayendo su ruta…</> : (
+            <>No se ha podido traer su ruta.<Button type="button" onClick={() => void prehecho.refetch()}>Reintentar</Button></>
+          )}
+        </div>
+      </ModalShell>
+    )
+  }
+
   const initialLineas: JornadaLinea[] = jornada ? lineasExistentes.data ?? [] : []
   const initialGastos: JornadaGasto[] = jornada ? gastosExistentes.data ?? [] : []
 
   return (
     <JornadaForm
-      key={jornada?.id ?? `nueva-${fecha}-${empleadoIdInicial ?? ''}`}
+      key={jornada?.id ?? `nueva-${fecha}-${empleadoNuevo}`}
       fecha={fecha}
       jornada={jornada}
       initialLineas={initialLineas}
       initialGastos={initialGastos}
       onClose={onClose}
-      empleadoIdInicial={empleadoIdInicial}
+      empleadoIdInicial={empleadoNuevo}
+      prehecho={jornada ? [] : prehecho.data ?? []}
+      onEmpleado={setEmpleadoNuevo}
     />
   )
 }
@@ -99,7 +118,9 @@ function JornadaForm({
   initialGastos,
   onClose,
   empleadoIdInicial,
-}: Props & { initialLineas: JornadaLinea[]; initialGastos: JornadaGasto[] }) {
+  prehecho,
+  onEmpleado,
+}: Props & { initialLineas: JornadaLinea[]; initialGastos: JornadaGasto[]; prehecho: EntregaPrehecha[]; onEmpleado: (id: string) => void }) {
   const empleados = useEmpleadosActivos()
 
   const crear = useCrearJornada()
@@ -115,8 +136,13 @@ function JornadaForm({
   const [horaInicio, setHoraInicio] = useState<string>(jornada?.hora_inicio?.slice(0, 5) ?? '')
   const [horaFin, setHoraFin] = useState<string>(jornada?.hora_fin?.slice(0, 5) ?? '')
   const [notas, setNotas] = useState<string>(jornada?.notas ?? '')
-  const [lineas, setLineas] = useState<LineaUI[]>(() =>
-    initialLineas.map((l) => ({
+  const sinPesar = prehecho.filter((e) => !e.pesado)
+  const [lineas, setLineas] = useState<LineaUI[]>(() => [
+    ...prehecho.filter((e) => e.pesado).map((e, i): LineaUI => ({
+      _key: newKey(), contact_id: e.contact_id, contact_nombre: e.contact_nombre, importe: e.importe ?? 0,
+      forma_pago: 'efectivo', orden: i, cobro_anterior: false, _falta: true, _habitual: e.habitual,
+    })),
+    ...initialLineas.map((l) => ({
       _key: l.id,
       contact_id: l.contact_id,
       contact_nombre: l.contact_nombre,
@@ -127,7 +153,8 @@ function JornadaForm({
       incidencia_texto: l.incidencia_texto,
       facturas_cobradas: l.facturas_cobradas,
     })),
-  )
+  ])
+  const sinElegir = lineas.filter((l) => l._falta)
   // Líneas con el cuadro de incidencia desplegado (las que ya traen texto, abiertas).
   const [incAbiertas, setIncAbiertas] = useState<Set<string>>(
     () => new Set(initialLineas.filter((l) => l.incidencia_texto).map((l) => l.id)),
@@ -240,7 +267,7 @@ function JornadaForm({
       .filter((l) => l.cobro_anterior)
       .reduce((s, l) => s + Number(l.importe || 0), 0)
     const efectivo = lineas
-      .filter((l) => l.forma_pago === 'efectivo')
+      .filter((l) => l.forma_pago === 'efectivo' && !l._falta)
       .reduce((s, l) => s + Number(l.importe || 0), 0)
     const tarjeta = lineas
       .filter((l) => l.forma_pago === 'tarjeta')
@@ -309,9 +336,15 @@ function JornadaForm({
     return id
   }
 
+  const todoElegido = () => {
+    if (!sinElegir.length) return true
+    toast({ title: 'Falta marcar cómo han pagado', description: sinElegir.map((l) => l.contact_nombre).join(', '), variant: 'error' })
+    return false
+  }
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!empleadoId) return
+    if (!empleadoId || !todoElegido()) return
     try {
       const id = await guardarJornada()
       // Si ya estaba aprobado, la deuda corregida también llega a Cobros.
@@ -328,10 +361,10 @@ function JornadaForm({
   }
 
   const onAprobar = async () => {
-    if (!empleadoId || jornada?.revisado) return
+    if (!empleadoId || jornada?.revisado || !todoElegido()) return
     const ok = await confirm({
       title: '¿Aprobar el cierre del repartidor?',
-      description: 'Se guardará y se marcará como revisado. La deuda pasará a Cobros y el repartidor ya no podrá modificarlo.',
+      description: `${sinPesar.length ? `Sin pesar y fuera del cierre: ${sinPesar.map((e) => e.contact_nombre).join(', ')}. ` : ''}Se guardará y se marcará como revisado. La deuda pasará a Cobros y el repartidor ya no podrá modificarlo.`,
       confirmLabel: 'Aprobar',
     })
     if (!ok) return
@@ -374,15 +407,19 @@ function JornadaForm({
     >
       <form onSubmit={submit} className="flex flex-1 flex-col overflow-hidden">
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <div className="col-span-2 md:col-span-1">
               <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-3)]">
                 Repartidor
               </label>
               <select
                 required
                 value={empleadoId}
-                onChange={(e) => setEmpleadoId(e.target.value)}
+                onChange={(e) => {
+                  setEmpleadoId(e.target.value)
+                  // Con repartos ya marcados o puestos a mano no se vuelve a empezar.
+                  if (!jornada && lineas.every((l) => l._falta)) onEmpleado(e.target.value)
+                }}
                 className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm text-[var(--color-ink)] outline-none focus-visible:border-[var(--color-primary)]"
               >
                 <option value="">— Selecciona —</option>
@@ -423,6 +460,17 @@ function JornadaForm({
             </div>
 
             <ClienteBuscador onSelect={addLinea} />
+            {sinPesar.length > 0 && <p className="mt-2 text-xs text-[var(--amber)]">Sin pesar todavía: {sinPesar.map((e) => e.contact_nombre).join(', ')}</p>}
+            {sinElegir.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--color-ink-2)]">
+                <span className="mr-auto">Marca cómo ha pagado cada uno ({sinElegir.length})</span>
+                {sinElegir.some((l) => l._habitual) && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => setLineas((prev) => prev.map((l) => (l._falta && l._habitual ? { ...l, forma_pago: l._habitual, _falta: false } : l)))}>
+                    Todos como la última vez
+                  </Button>
+                )}
+              </div>
+            )}
 
             {lineas.length === 0 ? (
               <p className="mt-3 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] bg-[rgba(255,255,255,.025)] p-4 text-center text-xs text-[var(--color-ink-3)]">
@@ -467,14 +515,12 @@ function JornadaForm({
                       />
                     )}
                     <select
-                      value={l.forma_pago}
-                      onChange={(ev) =>
-                        updLinea(l._key, {
-                          forma_pago: ev.target.value as FormaPago,
-                        })
-                      }
-                      className="h-8 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-xs text-[var(--color-ink)] outline-none"
+                      aria-label={`Cómo ha pagado ${l.contact_nombre}`}
+                      value={l._falta ? '' : l.forma_pago}
+                      onChange={(ev) => updLinea(l._key, { forma_pago: ev.target.value as FormaPago, _falta: false })}
+                      className={`h-8 rounded-[var(--radius-md)] border ${l._falta ? 'border-[var(--amber)]' : 'border-[var(--color-border)]'} bg-[var(--color-surface)] px-2 text-xs text-[var(--color-ink)] outline-none`}
                     >
+                      {l._falta && <option value="" disabled>¿Cómo paga?</option>}
                       <option value="efectivo">Efectivo</option>
                       <option value="tarjeta">Tarjeta</option>
                       <option value="deuda">Deuda</option>
@@ -631,7 +677,13 @@ function JornadaForm({
         </div>
 
         <footer className="border-t border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4">
-          <div className="mb-3 grid grid-cols-2 gap-2 text-xs md:grid-cols-4">
+          {/* En el móvil, en una línea: el sitio es para los clientes. */}
+          <p className="mb-2 flex justify-between gap-2 text-sm tabular-nums text-[var(--color-ink-2)] md:hidden">
+            <span>Total <b className="text-[var(--color-ink)]">{euros(totales.total + totales.cobrosAnteriores)}</b></span>
+            <span>Tarjeta <b className="text-[var(--color-ink)]">{euros(totales.tarjeta)}</b></span>
+            <span>Deuda <b className="text-[var(--color-ink)]">{euros(totales.deuda)}</b></span>
+          </p>
+          <div className="mb-3 hidden grid-cols-2 gap-2 text-xs md:grid md:grid-cols-4">
             <Total label="Repartos" value={String(totales.count)} />
             {totales.cobrosAnteriores > 0 ? (
               <Total
@@ -646,7 +698,7 @@ function JornadaForm({
             <Total label="Deuda" value={euros(totales.deuda)} />
           </div>
           <div className="mb-3 grid grid-cols-2 gap-2 border-t border-[var(--color-border)] pt-3 text-xs md:grid-cols-4">
-            <Total label="Efectivo bruto" value={euros(totales.efectivo)} />
+            <div className="hidden md:block"><Total label="Efectivo bruto" value={euros(totales.efectivo)} /></div>
             <Total label="Gastos" value={totalGastos > 0 ? `−${euros(totalGastos)}` : euros(0)} tone="danger" />
             <Total
               label="Efectivo neto"
@@ -669,7 +721,7 @@ function JornadaForm({
                 </button>
               }
             />
-            <Total label="Duración" value={duracion ?? '—'} />
+            <div className="hidden md:block"><Total label="Duración" value={duracion ?? '—'} /></div>
           </div>
 
           {monedasAbierto && (

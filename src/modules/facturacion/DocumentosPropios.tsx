@@ -30,9 +30,22 @@ import {
 } from './lib/documentos-queries'
 import { ControlVentas, HistoriaDocumento } from './RegistroVentas'
 
-const PESTANAS = [['emitidos', 'Emitidos'], ['mes', 'Del mes'], ['sin', 'Sin factura'], ['control', 'Control']] as const
+const PESTANAS = [['facturas', 'Facturas'], ['albaranes', 'Albaranes'], ['sin', 'Sin factura'], ['control', 'Control']] as const
 type Pestana = (typeof PESTANAS)[number][0]
-const CLASES = { factura: 'Factura', albaran: 'Albarán', rectificativa: 'Rectificativa' }
+const FORMAS: Record<string, string> = { efectivo: 'en efectivo', tarjeta: 'con tarjeta', transferencia: 'por transferencia', bizum: 'por Bizum' }
+
+/** Cómo va el cobro: se casa solo con el cierre de quien lo reparte y con Cobros. */
+function Cobro({ doc }: { doc: DocumentoPropio }) {
+  if (!doc.cobro) return null
+  const [texto, color] = {
+    cobrado: [`Cobrado ${FORMAS[doc.forma ?? ''] ?? ''}`.trim(), 'text-[var(--mint)]'],
+    parte: [`Faltan ${euros(doc.falta ?? 0)}`, 'text-[var(--amber)]'],
+    deuda: ['Pendiente de cobro', 'text-[var(--amber)]'],
+    cierre: ['Cierre por aprobar', 'text-[var(--ink-dim)]'],
+    reparto: ['Sin cierre todavía', 'text-[var(--ink-mute)]'],
+  }[doc.cobro]
+  return <span className={cn('block text-xs', color)}>{texto}</span>
+}
 
 const dia = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const coma = (v: number) => String(v).replace('.', ',')
@@ -69,7 +82,7 @@ function Estado({ cargando, error, vacio }: { cargando: boolean; error: unknown;
 /** Documentos emitidos por AbocadosOS: corregir, agrupar albaranes y ver qué va sin factura. */
 export function DocumentosPropios() {
   const hoy = hoyMadrid()
-  const [pestana, setPestana] = useState<Pestana>('emitidos')
+  const [pestana, setPestana] = useState<Pestana>('facturas')
   const [desde, setDesde] = useState(`${hoy.slice(0, 8)}01`)
   const [hasta, setHasta] = useState(hoy)
   return (
@@ -82,46 +95,56 @@ export function DocumentosPropios() {
           ))}
         </div>
         <div className="flex items-center gap-1.5 text-xs text-[var(--ink-mute)] md:ml-auto">
-          {pestana === 'mes' ? 'Hasta el' : 'Del'}
-          {pestana !== 'mes' && <><Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-10 min-w-0 flex-1 text-xs md:h-8 md:w-36" aria-label="Desde el día" />al</>}
+          {pestana === 'albaranes' ? 'Hasta el' : 'Del'}
+          {pestana !== 'albaranes' && <><Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-10 min-w-0 flex-1 text-xs md:h-8 md:w-36" aria-label="Desde el día" />al</>}
           <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-10 min-w-0 flex-1 text-xs md:h-8 md:w-36" aria-label="Hasta el día" />
         </div>
       </div>
-      {pestana === 'emitidos' && <Emitidos desde={desde} hasta={hasta} />}
-      {pestana === 'mes' && <FacturaDelMes hasta={hasta} />}
+      {pestana === 'facturas' && <Facturas desde={desde} hasta={hasta} />}
+      {pestana === 'albaranes' && <Albaranes hasta={hasta} />}
       {pestana === 'sin' && <SinFactura desde={desde} hasta={hasta} />}
       {pestana === 'control' && <ControlVentas desde={desde} hasta={hasta} />}
     </section>
   )
 }
 
-function Emitidos({ desde, hasta }: { desde: string; hasta: string }) {
+function FilaDocumento({ doc: d, onAbrir, sinNombre = false }: { doc: DocumentoPropio; onAbrir: () => void; sinNombre?: boolean }) {
+  const detalle = d.mensual ? 'Factura del mes' : d.clase === 'rectificativa' ? 'Rectificativa' : d.corrige_id ? 'Albarán de abono' : null
+  return (
+    <li>
+      <button type="button" onClick={onAbrir} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-xs hover:bg-white/[.025]">
+        <span className="w-10 shrink-0 tabular-nums text-[var(--ink-mute)]">{dia(d.fecha_expedicion)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm text-[var(--ink)]">{sinNombre ? d.numero : d.cliente.comercial || d.cliente.nombre}</span>
+          <span className="block truncate text-[var(--ink-mute)]">{[sinNombre ? null : d.numero, detalle, d.motivo, d.factura_agrupada && `En la factura ${d.factura_agrupada}`].filter(Boolean).join(', ')}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className={cn('block text-sm font-semibold tabular-nums', d.total < 0 ? 'text-[var(--coral)]' : 'text-[var(--ink)]')}>{euros(d.total)}</span>
+          <Cobro doc={d} />
+        </span>
+      </button>
+    </li>
+  )
+}
+
+function Facturas({ desde, hasta }: { desde: string; hasta: string }) {
   const q = useDocumentosPropios(desde, hasta)
   const [busca, setBusca] = useState('')
   const [abierto, setAbierto] = useState<DocumentoPropio | null>(null)
   const filas = useMemo(() => {
     const t = busca.trim().toLowerCase()
-    return (q.data ?? []).filter((d) => !t || `${d.numero} ${d.cliente.nombre} ${d.cliente.comercial ?? ''}`.toLowerCase().includes(t))
+    return (q.data ?? []).filter((d) => d.clase !== 'albaran').filter((d) => !t || `${d.numero} ${d.cliente.nombre} ${d.cliente.comercial ?? ''}`.toLowerCase().includes(t))
   }, [q.data, busca])
+  const total = filas.reduce((x, d) => x + d.total, 0)
+  const falta = filas.reduce((x, d) => x + (d.falta ?? 0), 0)
   return (
     <>
-      <div className="p-2"><Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente o número…" className="h-10 text-sm md:h-8 md:text-xs" /></div>
-      <Estado cargando={q.isLoading} error={q.error} vacio={filas.length ? null : 'No hay documentos en estas fechas.'} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-2"><Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente o número…" className="h-10 min-w-48 flex-1 text-sm md:h-8 md:text-xs" />
+        <span className="px-1 text-xs tabular-nums text-[var(--ink-mute)]">{filas.length} {filas.length === 1 ? 'factura' : 'facturas'}: <b className="text-[var(--ink)]">{euros(total)}</b>{falta > 0 && <>, por cobrar <b className="text-[var(--amber)]">{euros(falta)}</b></>}</span>
+      </div>
+      <Estado cargando={q.isLoading} error={q.error} vacio={filas.length ? null : 'No hay facturas en estas fechas.'} />
       <ul className="max-h-[60vh] divide-y divide-[var(--line)] overflow-y-auto">
-        {filas.map((d) => (
-          <li key={d.id}>
-            <button type="button" onClick={() => setAbierto(d)} className="flex w-full items-center gap-3 px-3 py-2 text-left text-xs hover:bg-white/[.025]">
-              <span className="w-10 shrink-0 tabular-nums text-[var(--ink-mute)]">{dia(d.fecha_expedicion)}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-[var(--ink)]">{d.cliente.comercial || d.cliente.nombre}</span>
-                <span className="block truncate text-[var(--ink-mute)]">
-                  {d.numero} · {d.mensual ? 'Factura agrupada' : d.corrige_id && d.clase === 'albaran' ? 'Albarán de abono' : CLASES[d.clase]}{d.motivo ? ` · ${d.motivo}` : ''}
-                </span>
-              </span>
-              <span className={cn('text-sm font-semibold tabular-nums', d.total < 0 ? 'text-[var(--coral)]' : 'text-[var(--ink)]')}>{euros(d.total)}</span>
-            </button>
-          </li>
-        ))}
+        {filas.map((d) => <FilaDocumento key={d.id} doc={d} onAbrir={() => setAbierto(d)} />)}
       </ul>
       {abierto && <DocumentoModal doc={abierto} onClose={() => setAbierto(null)} />}
     </>
@@ -255,8 +278,14 @@ function Correccion({ doc, detalle, onHecho }: { doc: DocumentoPropio; detalle: 
   )
 }
 
-function FacturaDelMes({ hasta }: { hasta: string }) {
+function Albaranes({ hasta }: { hasta: string }) {
   const q = useAlbaranesPendientes(hasta)
+  const inicio = (q.data ?? []).reduce((m, g) => (g.mes < m ? g.mes : m), `${hasta.slice(0, 8)}01`)
+  const docs = useDocumentosPropios(inicio, hasta)
+  const porId = useMemo(() => new Map((docs.data ?? []).map((d) => [d.id, d])), [docs.data])
+  const facturados = (docs.data ?? []).filter((d) => d.clase === 'albaran' && d.factura_agrupada)
+  const [vistos, setVistos] = useState<string | null>(null)
+  const [abierto, setAbierto] = useState<DocumentoPropio | null>(null)
   const facturar = useFacturarAlbaranes()
   const [enCurso, setEnCurso] = useState(false)
   const [ficha, setFicha] = useState<FichaPendiente | null>(null)
@@ -286,31 +315,53 @@ function FacturaDelMes({ hasta }: { hasta: string }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 p-3 text-xs text-[var(--ink-mute)]">
-        <span className="min-w-0 flex-1 basis-60">Albaranes sin facturar hasta ese día. La factura lleva fecha de hoy: hazlas el último día del mes, al terminar el reparto.</span>
+        <span className="min-w-0 flex-1 basis-60">Cada cliente con sus albaranes del mes. La factura lleva la fecha de hoy: hazla el último día del mes, al terminar el reparto.</span>
         <Button size="sm" disabled={!listos.length || enCurso} onClick={() => void emitir(listos)}>
           {enCurso && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Facturar todos ({listos.length})
         </Button>
       </div>
       <Estado cargando={q.isLoading} error={q.error} vacio={grupos.length ? null : 'No queda ningún albarán por facturar.'} />
       <ul className="divide-y divide-[var(--line)]">
-        {grupos.map((g) => (
-          <li key={`${g.contact_id}${g.mes}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 sm:flex-nowrap">
-            <div className="min-w-0 flex-1 basis-full sm:basis-0">
+        {grupos.map((g) => {
+          const clave = `${g.contact_id}${g.mes}`
+          const ver = vistos === clave
+          return (
+          <li key={clave}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 sm:flex-nowrap">
+            <button type="button" aria-expanded={ver} onClick={() => setVistos(ver ? null : clave)} className="min-w-0 flex-1 basis-full text-left sm:basis-0">
               <p className="truncate text-sm text-[var(--ink)]">{g.cliente}</p>
               <p className="text-xs text-[var(--ink-mute)]">
-                {g.albaranes.length} {g.albaranes.length === 1 ? 'albarán' : 'albaranes'} · del {dia(g.albaranes[0].fecha)} al {dia(g.albaranes[g.albaranes.length - 1].fecha)}
+                <b className="text-[var(--ink-dim)]">{ver ? 'Ocultar' : 'Ver'} {g.albaranes.length} {g.albaranes.length === 1 ? 'albarán' : 'albaranes'}</b>, del {dia(g.albaranes[0].fecha)} al {dia(g.albaranes[g.albaranes.length - 1].fecha)}
                 {g.mes.slice(0, 7) < mesActual && <b className="text-[var(--amber)]"> · de un mes anterior</b>}
                 {!g.ficha_lista && <b className="text-[var(--amber)]"> · faltan sus datos de factura</b>}
                 {g.total <= 0 && <b className="text-[var(--amber)]"> · nada que cobrar</b>}
               </p>
-            </div>
+            </button>
             <span className="mr-auto text-sm font-semibold tabular-nums text-[var(--ink)] sm:mr-0">{euros(g.total)}</span>
             {g.ficha_lista
               ? <Button size="sm" variant="outline" disabled={g.total <= 0 || enCurso} onClick={() => void emitir([g])}>Facturar</Button>
               : <Button size="sm" variant="outline" onClick={() => setFicha({ nombre: g.cliente, contactId: g.contact_id })}>Completar datos</Button>}
+            </div>
+            {ver && (
+              <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)] bg-white/[.02] sm:pl-6">
+                {g.albaranes.map((a) => porId.get(a.id)).map((d) => d && <FilaDocumento key={d.id} doc={d} sinNombre onAbrir={() => setAbierto(d)} />)}
+                {docs.isLoading && <li className="p-3"><Loader2 className="h-4 w-4 animate-spin text-[var(--ink-mute)]" /></li>}
+              </ul>
+            )}
           </li>
-        ))}
+          )
+        })}
       </ul>
+      {docs.error && <Estado cargando={false} error={docs.error} vacio={null} />}
+      {facturados.length > 0 && (
+        <>
+          <h3 className="border-t border-[var(--line)] px-3 pb-1 pt-4 text-sm font-semibold text-[var(--ink)]">Ya facturados</h3>
+          <ul className="max-h-[50vh] divide-y divide-[var(--line)] overflow-y-auto">
+            {facturados.map((d) => <FilaDocumento key={d.id} doc={d} onAbrir={() => setAbierto(d)} />)}
+          </ul>
+        </>
+      )}
+      {abierto && <DocumentoModal doc={abierto} onClose={() => setAbierto(null)} />}
       {ficha && <FichaFiscalModal ficha={ficha} onClose={() => setFicha(null)} />}
     </>
   )

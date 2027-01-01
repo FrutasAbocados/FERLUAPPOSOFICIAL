@@ -14,6 +14,7 @@ import {
   calcularResumenJornada,
 } from '../lib/repartos-resumen'
 import type { Jornada, JornadaConDetalle } from '../lib/repartos-types'
+import { useRepartosDelDia } from '@/modules/trabajadores/lib/cierre-propio-queries'
 import { JornadaModal } from './JornadaModal'
 
 export function CierreDiaPage() {
@@ -24,6 +25,7 @@ export function CierreDiaPage() {
 
   const empleados = useEmpleadosActivos()
   const jornadas = useJornadasDiaConDetalle(fecha)
+  const ruta = useRepartosDelDia(fecha)
 
   const empleadosPorId = useMemo(() => {
     const map = new Map<string, string>()
@@ -75,8 +77,9 @@ export function CierreDiaPage() {
         (() => {
           const jornadasDelDia = jornadas.data ?? []
           const idsConJornada = new Set(jornadasDelDia.map(j => j.empleado_id))
-          const sinJornada = siempreCierre.filter(e => !idsConJornada.has(e.id))
-          const hayAlgo = jornadasDelDia.length > 0 || sinJornada.length > 0
+          const porCerrar = (ruta.data ?? []).filter((r) => !idsConJornada.has(r.empleado_id))
+          const sinJornada = siempreCierre.filter((e) => !idsConJornada.has(e.id) && !porCerrar.some((r) => r.empleado_id === e.id))
+          const hayAlgo = jornadasDelDia.length > 0 || sinJornada.length > 0 || porCerrar.length > 0
           if (!hayAlgo) {
             return (
               <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center text-sm text-[var(--color-ink-3)]">
@@ -93,6 +96,19 @@ export function CierreDiaPage() {
                   empleadoNombre={empleadoNombre(j.empleado_id)}
                   onClick={() => setEditing(j)}
                 />
+              ))}
+              {porCerrar.map((r) => (
+                <button
+                  key={r.empleado_id}
+                  onClick={() => { setCreating(true); setCreatingEmpleadoId(r.empleado_id) }}
+                  className="ao-card-hover flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius-lg)] border border-[var(--amber)]/40 bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-primary)]"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold text-[var(--color-ink)]">{r.nombre}</span>
+                    <span className="block text-xs text-[var(--color-ink-3)]">{r.pedidos} en su ruta, {r.pesados === r.pedidos ? 'todo pesado' : `${r.pesados} pesados`}. Falta marcar cómo han pagado</span>
+                  </span>
+                  <b className="text-base tabular-nums text-[var(--color-ink)]">{euros(r.total)}</b>
+                </button>
               ))}
               {sinJornada.map((e) => (
                 <button

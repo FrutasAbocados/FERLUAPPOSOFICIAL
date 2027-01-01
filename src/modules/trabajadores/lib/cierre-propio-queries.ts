@@ -103,15 +103,32 @@ export type EntregaPrehecha = {
   pesado: boolean
 }
 
-export function useCierrePrehecho(fecha: string) {
+/** Sin `empleadoId`, el propio. Administración puede pedir el de cualquiera; `null` = todavía nadie elegido. */
+export function useCierrePrehecho(fecha: string, empleadoId?: string | null) {
   const { data: activa = false } = useEmisionPropiaActiva()
   return useQuery({
-    queryKey: ['cierre-prehecho', fecha] as const,
-    enabled: activa,
+    queryKey: ['cierre-prehecho', fecha, empleadoId ?? 'yo'] as const,
+    enabled: activa && empleadoId !== null,
     queryFn: async (): Promise<EntregaPrehecha[]> => {
-      const { data, error } = await supabase.rpc('pedidos_wa_cierre_prehecho', { p_fecha: fecha })
+      const { data, error } = await supabase.rpc('pedidos_wa_cierre_prehecho', { p_fecha: fecha, ...(empleadoId ? { p_empleado_id: empleadoId } : {}) })
       if (error) throw error
       return ((data ?? []) as EntregaPrehecha[]).map((e) => ({ ...e, importe: e.importe == null ? null : Number(e.importe) }))
+    },
+  })
+}
+
+export type RepartoDelDia = { empleado_id: string; nombre: string; pedidos: number; pesados: number; total: number }
+
+/** Quién lleva reparto ese día, según la hoja de ruta: para que en Caja salgan los cierres que faltan. */
+export function useRepartosDelDia(fecha: string) {
+  const { data: activa = false } = useEmisionPropiaActiva()
+  return useQuery({
+    queryKey: ['cierre-prehecho', fecha, 'quien'] as const,
+    enabled: activa,
+    queryFn: async (): Promise<RepartoDelDia[]> => {
+      const { data, error } = await supabase.rpc('pedidos_wa_repartos_del_dia', { p_fecha: fecha })
+      if (error) throw error
+      return ((data ?? []) as RepartoDelDia[]).map((r) => ({ ...r, total: Number(r.total) }))
     },
   })
 }

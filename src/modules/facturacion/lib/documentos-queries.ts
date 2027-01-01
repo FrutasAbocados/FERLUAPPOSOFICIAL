@@ -12,6 +12,11 @@ export type DocumentoPropio = {
   corrige_id: string | null
   motivo: string | null
   mensual: boolean
+  /** Número de la factura del mes que lleva este albarán. */
+  factura_agrupada: string | null
+  cobro: 'cobrado' | 'parte' | 'deuda' | 'cierre' | 'reparto' | null
+  forma: string | null
+  falta: number | null
 }
 export type LineaVigente = { id: string; producto: string; unidad: string; cantidad: number; precio: number; iva_pct: number; albaran: string | null }
 export type DetalleDocumento = {
@@ -52,15 +57,8 @@ export function useDocumentosPropios(desde: string, hasta: string) {
     queryKey: [...RAIZ, 'lista', desde, hasta] as const,
     enabled: !!desde && !!hasta,
     queryFn: async (): Promise<DocumentoPropio[]> => {
-      const { data, error } = await supabase
-        .from('facturacion_documentos')
-        .select('id, clase, numero, fecha_expedicion, cliente, total, corrige_id, motivo, mensual')
-        .gte('fecha_expedicion', desde)
-        .lte('fecha_expedicion', hasta)
-        .order('emitido_at', { ascending: false })
-        .limit(1000)
-      if (error) throw error
-      return ((data ?? []) as DocumentoPropio[]).map((d) => ({ ...d, total: Number(d.total) }))
+      const filas = await rpc<DocumentoPropio[]>('facturacion_documentos_lista', { p_desde: desde, p_hasta: hasta })
+      return filas.map((d) => ({ ...d, total: Number(d.total), falta: d.falta === null ? null : Number(d.falta) }))
     },
   })
 }
