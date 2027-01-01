@@ -3,6 +3,7 @@
 > Memoria única del proyecto. Si contradice al código o a producción, mandan ellos.
 
 ## En curso
+- **1-1-2027 (Claude) · Avisos en el móvil con la app cerrada. PUBLICADO (PR #39).** HECHO: no funcionaban porque el `sw.js` que genera la compilación pisaba el nuestro; en la base hay 0 aparatos apuntados. Ahora van en `public/avisos-sw.js`, que el generado carga. «Activar» sale también en el Inicio de administración; en iPhone explica que hay que poner la app en la pantalla de inicio; al salir de la cuenta el móvil deja de recibir, y si entra otra persona los avisos pasan a ser suyos (migración `20270101233000`, aplicada; solo con las claves de ese mismo navegador). Probado en Chrome: el aviso llega, al tocarlo no recarga, y pasar de la versión publicada a esta no reinicia (6 de 6). NO COMPROBADO: envío real desde el servidor a un teléfono.
 - **31-12, 18:00 (Claude; Luis: «hay que dejarlo listo hoy, ya todo entra por AbocadosOS») · EMISIÓN PROPIA ENCENDIDA EN PRODUCCIÓN.** Desde aquí manda esta entrada sobre las de abajo que digan «en local», «apagado» o «sin publicar».
   - HECHO: 32 migraciones y 6 funciones instaladas (copia previa de 32 MB en el Mac de Luis), web publicada (PR #23), interruptor `facturacion_emision_propia_enabled` a `true` y firma sin envío activada en `produccion` (evento 1 firmado con el certificado de Ferlu; cero envíos a Hacienda).
   - Guarda: `facturacion_desde_2027()` rechaza documentos con fecha anterior al 1-1-2027. Los pedidos de la noche del 31 se pesan a partir de las 00:00.

@@ -68,16 +68,32 @@ export function NotificacionesPanel() {
   )
 }
 
-function PushCTA({ inline }: { inline?: boolean }) {
+export function PushCTA({ inline }: { inline?: boolean }) {
   const [estado, setEstado] = useState<PushEstado | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    registrarSW().then(() => estadoPush().then(setEstado))
+    registrarSW().then(estadoPush).then(setEstado).catch(() => undefined)
   }, [])
 
-  if (estado === null || estado === 'no-soportado' || estado === 'denegado') return null
+  if (estado === null || estado === 'no-soportado') return null
+  if (estado === 'denegado') {
+    return (
+      <p className="mt-3 flex items-start gap-1.5 text-xs text-[var(--ink-dim)]">
+        <BellOff className="h-3.5 w-3.5 shrink-0" />
+        Los avisos están bloqueados en este aparato. Se permiten en sus ajustes, en las notificaciones de Abocados.
+      </p>
+    )
+  }
+  if (estado === 'instalar') {
+    return (
+      <p className="mt-3 flex items-start gap-1.5 rounded-[var(--radius-xl)] border border-dashed border-[var(--line)] p-3 text-xs text-[var(--ink-dim)]">
+        <Smartphone className="h-3.5 w-3.5 shrink-0 text-[var(--mint)]" />
+        Para recibir avisos en el iPhone, pon la app en la pantalla de inicio: en Safari, Compartir y «Añadir a pantalla de inicio». Ábrela desde ahí y actívalos.
+      </p>
+    )
+  }
   if (estado === 'activo') {
     return inline ? null : (
       <p className="mt-3 flex items-center gap-1.5 text-[10px] text-[var(--color-ink-3)]">
