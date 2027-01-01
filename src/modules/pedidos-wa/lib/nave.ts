@@ -191,8 +191,28 @@ export function useAsignarRepartidor(fechaReparto: string) {
         if (error) throw error
       }))
     },
-    // También si falla a medias: que se vea quién lleva cada uno.
-    onSettled: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+    // También si falla a medias: que se vea quién lleva cada uno. El cierre de los dos cambia con él.
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+      qc.invalidateQueries({ queryKey: ['cierre-prehecho', fechaReparto] }),
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'reparto-cambios', fechaReparto] }),
+    ]),
+  })
+}
+
+export type CambioReparto = { id: number; cuando: string; cliente: string; de: string | null; a: string | null; por: string | null }
+
+/** Quién ha cambiado un pedido de repartidor ese día. Solo administración. */
+export function useCambiosReparto(fechaReparto: string, activo: boolean) {
+  return useQuery({
+    queryKey: ['pedidos-wa', 'reparto-cambios', fechaReparto] as const,
+    enabled: activo,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<CambioReparto[]> => {
+      const { data, error } = await supabase.rpc('pedidos_wa_reparto_cambios_dia', { p_fecha: fechaReparto })
+      if (error) throw error
+      return (data ?? []) as CambioReparto[]
+    },
   })
 }
 
@@ -229,14 +249,20 @@ export async function documentosDelPedido(pedidoId: string): Promise<AlbaranValo
   return (data as Record<string, unknown>[]).map(normalizarAlbaran)
 }
 
+const PROPIA = 'ao:emision-propia'
+const recordada = () => { try { return localStorage.getItem(PROPIA) === '1' } catch { return false } }
+
 /** Interruptor único: encendido, factura AbocadosOS y el equipo ve «Pedidos»; apagado, factura Holded. */
 export function useEmisionPropiaActiva() {
   return useQuery({
     queryKey: ['facturacion', 'emision-propia-activa'] as const,
     staleTime: 5 * 60_000,
+    // Una vez encendida no se olvida: sin conexión nunca se vuelve a las pantallas de Holded.
+    ...(recordada() ? { initialData: true, initialDataUpdatedAt: 0 } : {}),
     queryFn: async (): Promise<boolean> => {
       const { data, error } = await supabase.rpc('facturacion_emision_propia_activa')
       if (error) throw error
+      try { localStorage.setItem(PROPIA, data === true ? '1' : '0') } catch { /* sin sitio: se pregunta cada vez */ }
       return data === true
     },
   })

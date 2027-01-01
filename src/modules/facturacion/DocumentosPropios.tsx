@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { FichaFiscalModal, type FichaPendiente } from './FichaFiscalModal'
 import { History, Loader2, Printer, Send } from 'lucide-react'
 import { useImprimir } from '@/modules/pedidos-wa/lib/exportacion/useImprimir'
@@ -19,7 +19,8 @@ import {
   MOTIVOS_SIN_FACTURA,
   useAlbaranesPendientes,
   useDetalleDocumento,
-  useDocumentosPropios,
+  POR_PAGINA,
+  useDocumentosPagina,
   useFacturarAlbaranes,
   useMarcarSinFactura,
   useRectificar,
@@ -127,25 +128,37 @@ function FilaDocumento({ doc: d, onAbrir, sinNombre = false }: { doc: DocumentoP
   )
 }
 
+function Paginas({ pagina, cuantos, ir }: { pagina: number; cuantos: number; ir: (p: number) => void }) {
+  const ultima = Math.max(1, Math.ceil(cuantos / POR_PAGINA))
+  if (ultima === 1) return null
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-[var(--line)] p-2 text-xs tabular-nums text-[var(--ink-mute)]">
+      <Button size="sm" variant="outline" disabled={pagina <= 1} onClick={() => ir(pagina - 1)}>Anterior</Button>
+      Página {pagina} de {ultima}
+      <Button size="sm" variant="outline" disabled={pagina >= ultima} onClick={() => ir(pagina + 1)}>Siguiente</Button>
+    </div>
+  )
+}
+
 function Facturas({ desde, hasta }: { desde: string; hasta: string }) {
-  const q = useDocumentosPropios(desde, hasta)
   const [busca, setBusca] = useState('')
+  // Cambiar de fechas o de búsqueda vuelve a la primera página.
+  const filtro = `${desde}|${hasta}|${busca}`
+  const [vista, setVista] = useState({ filtro, pagina: 1 })
+  const pagina = vista.filtro === filtro ? vista.pagina : 1
+  const q = useDocumentosPagina({ desde, hasta, que: 'facturas', texto: useDeferredValue(busca.trim()), pagina })
   const [abierto, setAbierto] = useState<DocumentoPropio | null>(null)
-  const filas = useMemo(() => {
-    const t = busca.trim().toLowerCase()
-    return (q.data ?? []).filter((d) => d.clase !== 'albaran').filter((d) => !t || `${d.numero} ${d.cliente.nombre} ${d.cliente.comercial ?? ''}`.toLowerCase().includes(t))
-  }, [q.data, busca])
-  const total = filas.reduce((x, d) => x + d.total, 0)
-  const falta = filas.reduce((x, d) => x + (d.falta ?? 0), 0)
+  const { cuantos, total, falta, filas } = q.data ?? { cuantos: 0, total: 0, falta: 0, filas: [] }
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-2"><Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente o número…" className="h-10 min-w-48 flex-1 text-sm md:h-8 md:text-xs" />
-        <span className="px-1 text-xs tabular-nums text-[var(--ink-mute)]">{filas.length} {filas.length === 1 ? 'factura' : 'facturas'}: <b className="text-[var(--ink)]">{euros(total)}</b>{falta > 0 && <>, por cobrar <b className="text-[var(--amber)]">{euros(falta)}</b></>}</span>
+        {q.data && <span className="px-1 text-xs tabular-nums text-[var(--ink-mute)]">{cuantos} {cuantos === 1 ? 'factura' : 'facturas'}: <b className="text-[var(--ink)]">{euros(total)}</b>{falta > 0 && <>, por cobrar <b className="text-[var(--amber)]">{euros(falta)}</b></>}</span>}
       </div>
       <Estado cargando={q.isLoading} error={q.error} vacio={filas.length ? null : 'No hay facturas en estas fechas.'} />
-      <ul className="max-h-[60vh] divide-y divide-[var(--line)] overflow-y-auto">
+      <ul key={pagina} className={cn('max-h-[60vh] divide-y divide-[var(--line)] overflow-y-auto', q.isPlaceholderData && 'opacity-60')}>
         {filas.map((d) => <FilaDocumento key={d.id} doc={d} onAbrir={() => setAbierto(d)} />)}
       </ul>
+      <Paginas pagina={pagina} cuantos={cuantos} ir={(n) => setVista({ filtro, pagina: n })} />
       {abierto && <DocumentoModal doc={abierto} onClose={() => setAbierto(null)} />}
     </>
   )
@@ -281,10 +294,13 @@ function Correccion({ doc, detalle, onHecho }: { doc: DocumentoPropio; detalle: 
 function Albaranes({ hasta }: { hasta: string }) {
   const q = useAlbaranesPendientes(hasta)
   const inicio = (q.data ?? []).reduce((m, g) => (g.mes < m ? g.mes : m), `${hasta.slice(0, 8)}01`)
-  const docs = useDocumentosPropios(inicio, hasta)
-  const porId = useMemo(() => new Map((docs.data ?? []).map((d) => [d.id, d])), [docs.data])
-  const facturados = (docs.data ?? []).filter((d) => d.clase === 'albaran' && d.factura_agrupada)
   const [vistos, setVistos] = useState<string | null>(null)
+  const [pagina, setPagina] = useState(1)
+  const abiertos = (q.data ?? []).find((g) => `${g.contact_id}${g.mes}` === vistos)
+  const docs = useDocumentosPagina({ desde: inicio, hasta, que: 'estos', ids: abiertos?.albaranes.map((a) => a.id) })
+  const ya = useDocumentosPagina({ desde: inicio, hasta, que: 'facturados', pagina })
+  const porId = useMemo(() => new Map((docs.data?.filas ?? []).map((d) => [d.id, d])), [docs.data])
+  const facturados = ya.data?.filas ?? []
   const [abierto, setAbierto] = useState<DocumentoPropio | null>(null)
   const facturar = useFacturarAlbaranes()
   const [enCurso, setEnCurso] = useState(false)
@@ -345,20 +361,21 @@ function Albaranes({ hasta }: { hasta: string }) {
             {ver && (
               <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)] bg-white/[.02] sm:pl-6">
                 {g.albaranes.map((a) => porId.get(a.id)).map((d) => d && <FilaDocumento key={d.id} doc={d} sinNombre onAbrir={() => setAbierto(d)} />)}
-                {docs.isLoading && <li className="p-3"><Loader2 className="h-4 w-4 animate-spin text-[var(--ink-mute)]" /></li>}
+                {docs.isFetching && !g.albaranes.some((a) => porId.has(a.id)) && <li className="p-3"><Loader2 className="h-4 w-4 animate-spin text-[var(--ink-mute)]" /></li>}
               </ul>
             )}
           </li>
           )
         })}
       </ul>
-      {docs.error && <Estado cargando={false} error={docs.error} vacio={null} />}
+      {(docs.error || ya.error) && <Estado cargando={false} error={docs.error ?? ya.error} vacio={null} />}
       {facturados.length > 0 && (
         <>
           <h3 className="border-t border-[var(--line)] px-3 pb-1 pt-4 text-sm font-semibold text-[var(--ink)]">Ya facturados</h3>
           <ul className="max-h-[50vh] divide-y divide-[var(--line)] overflow-y-auto">
             {facturados.map((d) => <FilaDocumento key={d.id} doc={d} onAbrir={() => setAbierto(d)} />)}
           </ul>
+          <Paginas pagina={pagina} cuantos={ya.data?.cuantos ?? 0} ir={setPagina} />
         </>
       )}
       {abierto && <DocumentoModal doc={abierto} onClose={() => setAbierto(null)} />}

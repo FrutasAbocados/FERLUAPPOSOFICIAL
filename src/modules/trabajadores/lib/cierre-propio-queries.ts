@@ -109,6 +109,7 @@ export function useCierrePrehecho(fecha: string, empleadoId?: string | null) {
   return useQuery({
     queryKey: ['cierre-prehecho', fecha, empleadoId ?? 'yo'] as const,
     enabled: activa && empleadoId !== null,
+    refetchInterval: 60_000,
     queryFn: async (): Promise<EntregaPrehecha[]> => {
       const { data, error } = await supabase.rpc('pedidos_wa_cierre_prehecho', { p_fecha: fecha, ...(empleadoId ? { p_empleado_id: empleadoId } : {}) })
       if (error) throw error

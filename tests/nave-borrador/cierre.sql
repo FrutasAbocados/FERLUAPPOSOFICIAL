@@ -19,6 +19,7 @@ do $$ begin
  assert (select count(*)>0 and bool_or(numero_documento='F2027-00001') from dia, ana, pedidos_wa_cierre_prehecho(d, ana.id)), 'administración ve el de Ana';
  assert (select r.pedidos>0 and r.pesados<=r.pedidos and r.total>=11.44 from dia, ana, pedidos_wa_repartos_del_dia(d) r where r.empleado_id=ana.id), 'quién reparte';
  assert (select cobro='reparto' and falta=11.44 from dia, facturacion_documentos_lista(d-30,d+30) where numero='F2027-00001'), 'aún en reparto';
+ assert (select (j->>'cuantos')::int>=1 and j->'filas'->0 ? 'cobro' and jsonb_array_length(facturacion_documentos_pagina(d-30,d+30,'facturas','f2027-00001')->'filas')=1 and jsonb_array_length(facturacion_documentos_pagina(d-30,d+30,'facturas',null,9)->'filas')=0 from dia, facturacion_documentos_pagina(d-30,d+30,'facturas') j), 'por páginas';
 end $$;
 select set_config('test.uid',(select user_id::text from ana),false);
 do $$ begin

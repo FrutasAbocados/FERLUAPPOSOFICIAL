@@ -4,7 +4,7 @@ import { CheckCircle2, ChevronDown, Loader2, Lock, Pencil, Plus, Printer, Scale,
 import { MOTIVOS_SIN_FACTURA, useMarcarSinFactura, type MotivoSinFactura } from '@/modules/facturacion/lib/documentos-queries'
 import { AnadirVenta, Buscador } from './AnadirVenta'
 import { InventarioNave } from './InventarioNave'
-import { SelectorRepartidor } from './SelectorRepartidor'
+import { PasarPedido, SelectorRepartidor } from './SelectorRepartidor'
 import { TareasNave } from './TareasNave'
 import { useAuth } from '@/shared/auth/useAuth'
 import { confirm } from '@/shared/lib/confirm'
@@ -245,6 +245,7 @@ function PedidoNave({
           {pedido.faltas && <div className="text-[var(--ink-dim)]"><b>Hay que comprar:</b> {pedido.faltas}</div>}
         </div>
       )}
+      {abierto && !esAdmin && !pedido.cerrado && <div className="flex justify-end px-3 pb-2 empty:hidden"><PasarPedido pedido={pedido} fecha={fecha} /></div>}
       {abierto && esAdmin && (
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] px-3 py-2">
           <SelectorRepartidor pedido={pedido} fecha={fecha} />

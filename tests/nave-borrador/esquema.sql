@@ -7,7 +7,7 @@ grant usage on schema auth, public to anon, authenticated, service_role;
 create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
 create function auth.role() returns text language sql stable as $$ select 'authenticated' $$;
-create table public.profiles(id uuid primary key references auth.users(id), role text);
+create table public.profiles(id uuid primary key references auth.users(id), role text, display_name text);
 create table public.empleados(id uuid primary key default gen_random_uuid(), user_id uuid, activo boolean, nombre text, alias text, orden int default 0);
 create table public.turnos(empleado_id uuid, fecha date, tipo text);
 create table public.repartos_jornada(id uuid primary key default gen_random_uuid(), fecha date, empleado_id uuid, revisado boolean not null default false, hora_inicio time, hora_fin time, notas text, efectivo_billetes numeric, efectivo_monedas numeric, origen text default 'admin', enviado_at timestamptz, created_by uuid, updated_at timestamptz);
@@ -19,6 +19,7 @@ create type public.cobros_metodo_cobro as enum ('Efectivo','Transferencia','Bizu
 create table public.cobros_clientes(id uuid primary key default gen_random_uuid(), nombre text not null unique, activo boolean not null default true);
 create table public.cobros_cliente_enlace(contact_id text primary key, cliente_id uuid);
 create table public.repartos_jornada_lineas(jornada_id uuid references public.repartos_jornada(id) on delete cascade, contact_id text, cobro_anterior boolean not null default false, id uuid primary key default gen_random_uuid(), importe numeric not null default 0, forma_pago text not null default 'efectivo', orden int not null default 0, contact_nombre text, incidencia_texto text);
+create table public.pedidos_wa_whatsapp_filas(id uuid primary key default gen_random_uuid(), pedido_id uuid, estado text);
 create table public.cobros_movimientos(id uuid primary key default gen_random_uuid(), numero_factura text, importe numeric, pagado boolean default false, importe_cobrado numeric, cliente_id uuid, fecha_factura date, fecha_cobro date, metodo_cobro public.cobros_metodo_cobro, tipo text, fecha_vencimiento date, concepto text, origen_jornada_id uuid);
 create table public.cobros_cierre_cuadres(jornada_id uuid, contact_key text, importe numeric);
 create function public.repartos_linea_contact_key(a text, b text) returns text language sql immutable as $$ select coalesce(nullif(a,''),'nombre:'||lower(btrim(coalesce(b,'')))) $$;

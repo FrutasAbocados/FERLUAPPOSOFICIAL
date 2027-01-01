@@ -30,6 +30,7 @@ import {
   useVincularTelefonoWhatsapp,
   useWhatsappFilas,
   useWhatsappMensajes,
+  useWhatsappTarde,
   useWhatsappTelefonos,
   type WhatsappFila,
   type WhatsappMensaje,
@@ -186,6 +187,8 @@ export function WhatsappAuto() {
         <StatCard label="Mensajes" value={stats.mensajes} tone="sky" />
       </div>
 
+      <LlegaTarde fecha={fecha} filas={filas} mensajes={mensajes} />
+
       <ManualBox fecha={fecha} clientes={clientes.filter(c => c.activo)} />
 
       {sinCliente.length > 0 && (
@@ -226,6 +229,60 @@ export function WhatsappAuto() {
 
       <TelefonosPanel clientes={clientes.filter(c => c.activo)} telefonos={telefonos} />
     </div>
+  )
+}
+
+/** Mensajes de un cliente que han entrado después de pasar su pedido: sin esto no se verían. */
+function LlegaTarde({ fecha, filas, mensajes }: { fecha: string; filas: WhatsappFila[]; mensajes: WhatsappMensaje[] }) {
+  const tarde = useWhatsappTarde(fecha)
+  const [leyendo, setLeyendo] = useState<string | null>(null)
+  const nuevos = filas.flatMap((fila) => {
+    const pasados = fila.mensajes_pasados
+    if (!fila.pedido_id || !pasados) return []
+    const ids = fila.source_message_ids.filter((id) => !pasados.includes(id))
+    const texto = mensajes.filter((m) => ids.includes(m.wa_message_id)).sort((a, b) => a.received_at.localeCompare(b.received_at)).map((m) => m.texto?.trim()).filter(Boolean).join('\n')
+    return texto ? [{ fila, ids, texto }] : []
+  })
+  if (!nuevos.length) return null
+
+  async function resolver({ fila, ids, texto }: (typeof nuevos)[number], anadir: boolean) {
+    const nombre = fila.cliente?.nombre ?? 'El pedido'
+    setLeyendo(fila.id)
+    try {
+      const lineas = anadir ? (await parsearPedido(texto, fila.cliente?.nombre ?? '')).lineas : []
+      if (anadir && !lineas.length) {
+        toast({ title: 'No se ha entendido ningún producto', description: 'Cámbialo a mano en «Del día» y pulsa «Ya está visto».', variant: 'error' })
+        return
+      }
+      const r = await tarde.mutateAsync({ fila: fila.id, texto, lineas, mensajes: ids })
+      if (anadir) toast({ title: r.nuevo ? `${nombre}: pedido nuevo` : `${nombre}: añadido a su pedido`, description: r.nuevo ? 'El de antes ya estaba confirmado.' : 'Revísalo en «Del día».', variant: 'success' })
+    } catch (err) {
+      toast({ title: 'No se ha podido añadir', description: errorMessage(err), variant: 'error' })
+    } finally {
+      setLeyendo(null)
+    }
+  }
+
+  return (
+    <section className="ao-card border-[var(--amber)] p-0" aria-label="Mensajes que han llegado tarde">
+      <h3 className="flex items-center gap-2 border-b border-[var(--line)] px-3 py-2 text-sm font-semibold text-[var(--amber)]">
+        <AlertTriangle className="h-4 w-4" /> Ha llegado algo más de un pedido ya pasado
+      </h3>
+      <ul className="divide-y divide-[var(--line)]">
+        {nuevos.map((n) => (
+          <li key={n.fila.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+            <div className="min-w-0 flex-1 basis-60">
+              <b className="text-sm text-[var(--ink)]">{n.fila.cliente?.nombre}</b>
+              <p className="whitespace-pre-line text-sm text-[var(--ink-dim)]">{n.texto}</p>
+            </div>
+            <Button size="sm" disabled={leyendo !== null} onClick={() => void resolver(n, true)}>
+              {leyendo === n.fila.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Añadir
+            </Button>
+            <Button size="sm" variant="outline" disabled={leyendo !== null} onClick={() => void resolver(n, false)}>Ya está visto</Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -535,6 +592,7 @@ async function crearPedidoDesdeWhatsappFila({
     faltas: row.faltas,
     lineas: parsed.lineas,
     fila: row.id,
+    mensajes: row.source_message_ids,
   })
   return result
 }

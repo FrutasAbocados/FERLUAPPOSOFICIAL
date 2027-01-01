@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -35,6 +35,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/shared/auth/useAuth'
 import { canAccess, type ModuleKey } from '@/shared/types'
+import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 
 type ModuleNav = {
@@ -177,6 +178,19 @@ function MobileDrawer({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  )
+}
+
+/** Hasta saber con qué se factura no se abre nada: un fallo de red no puede sacar las pantallas de antes. */
+function ConConexion({ children }: { children: ReactNode }) {
+  const propia = useEmisionPropiaActiva()
+  if (propia.data !== undefined) return children
+  const fallo = propia.isError || propia.isPaused
+  return (
+    <div role="status" className="flex flex-col items-center gap-3 px-4 py-16 text-center text-sm text-[var(--ink-dim)]">
+      {fallo ? 'No hay conexión. Comprueba el wifi o los datos.' : 'Cargando…'}
+      {fallo && <Button type="button" onClick={() => void propia.refetch()}>Reintentar</Button>}
+    </div>
   )
 }
 
@@ -451,7 +465,7 @@ export function AppShell() {
         {esEquipo && <EmpleadoNav />}
 
         <div className="w-full max-w-full flex-1 overflow-y-auto overflow-x-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-          <Outlet key={location.pathname} />
+          <ConConexion><Outlet key={location.pathname} /></ConConexion>
         </div>
 
         {/* Bottom nav móvil */}

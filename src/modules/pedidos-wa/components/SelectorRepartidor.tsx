@@ -1,7 +1,9 @@
+import { useEmpleadoPropio } from '@/modules/trabajadores/lib/useEmpleadoPropio'
 import { useEmpleados } from '@/modules/turnos/lib/queries'
 import { errorMessage } from '@/shared/lib/errors'
+import { confirm } from '@/shared/lib/confirm'
 import { toast } from '@/shared/lib/toast'
-import { useAsignarRepartidor, type NavePedido } from '../lib/nave'
+import { useAsignarRepartidor, useCambiosReparto, type NavePedido } from '../lib/nave'
 
 const CAMPO = 'h-9 min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]'
 const fallo = { onError: (err: unknown) => toast({ variant: 'error', title: 'No se cambió', description: errorMessage(err) }) }
@@ -30,6 +32,48 @@ export function SelectorRepartidor({ pedido, fecha, corto = false }: { pedido: N
         {equipo.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
       </select>
     </label>
+  )
+}
+
+/** El equipo se reajusta solo: pasa uno suyo a otra persona o se queda uno de otra, hasta que se envía el cierre. */
+export function PasarPedido({ pedido, fecha }: { pedido: NavePedido; fecha: string }) {
+  const yo = useEmpleadoPropio().data?.id
+  const equipo = useRepartidores().filter((e) => e.id !== pedido.repartidor_id)
+  const asignar = useAsignarRepartidor(fecha)
+  if (!yo || pedido.cerrado) return null
+  async function dar(id: string, pregunta: string, hecho: string) {
+    if (await confirm({ title: pregunta, description: 'Cambia en su hoja de ruta y en su cierre.', confirmLabel: 'Sí', cancelLabel: 'No' })) {
+      asignar.mutate({ pedidos: [pedido.id], empleadoId: id }, { ...fallo, onSuccess: () => toast({ variant: 'success', title: hecho }) })
+    }
+  }
+  if (!pedido.mio) {
+    return equipo.some((e) => e.id === yo) ? (
+      <button type="button" disabled={asignar.isPending} onClick={() => void dar(yo, `¿Llevas tú ${pedido.cliente}?`, `${pedido.cliente} ahora es tuyo`)}
+        className={`${CAMPO} h-11 px-3 font-semibold text-[var(--ink-dim)]`}>Lo llevo yo</button>
+    ) : null
+  }
+  return (
+    <select value="" disabled={asignar.isPending} aria-label={`Pasar ${pedido.cliente} a otra persona`} className={`${CAMPO} h-11 text-[var(--ink-dim)]`}
+      onChange={(ev) => { const e = equipo.find((x) => x.id === ev.target.value); if (e) void dar(e.id, `¿${pedido.cliente} lo lleva ${e.nombre}?`, `Pasado a ${e.nombre}`) }}>
+      <option value="">Pasar a…</option>
+      {equipo.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+    </select>
+  )
+}
+
+/** Para administración: qué se ha cambiado de manos y quién lo hizo. */
+export function CambiosReparto({ fecha }: { fecha: string }) {
+  const { data = [] } = useCambiosReparto(fecha, true)
+  if (!data.length) return null
+  return (
+    <details className="text-sm text-[var(--ink-dim)]">
+      <summary className="cursor-pointer py-1">{data.length === 1 ? '1 cambio de repartidor' : `${data.length} cambios de repartidor`}</summary>
+      <ul className="space-y-1 pt-1">
+        {data.map((c) => (
+          <li key={c.id}><span className="tabular-nums text-[var(--ink-mute)]">{c.cuando}</span> <b className="text-[var(--ink)]">{c.cliente}</b>, de {c.de ?? 'nadie'} a {c.a ?? 'nadie'}{c.por ? `. Lo cambió ${c.por}` : ''}</li>
+        ))}
+      </ul>
+    </details>
   )
 }
 

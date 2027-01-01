@@ -1,7 +1,6 @@
 -- Pedido entero o nada, cambio de datos de factura, documento protegido y repartidor con el cierre enviado. Se deshace al acabar.
 reset test.uid;
 begin;
-create table if not exists pedidos_wa_whatsapp_filas(id uuid primary key default gen_random_uuid(), pedido_id uuid, estado text);
 create function pg_temp.err9(q text) returns text language plpgsql as $$ begin execute q; return null; exception when others then return sqlerrm; end $$;
 do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at time zone 'Europe/Madrid')::date; v uuid; w uuid; f uuid; n int; e uuid; otro uuid; ped jsonb; begin
  perform set_config('test.uid','00000000-0000-0000-0000-00000000000a',true);

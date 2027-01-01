@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { normalizarAlbaran, type AlbaranValorado } from '@/modules/pedidos-wa/lib/exportacion/albaranA4'
 import { supabase } from '@/shared/lib/supabase'
 
@@ -52,13 +52,19 @@ async function rpc<T>(nombre: string, args: Record<string, unknown>): Promise<T>
   return data as T
 }
 
-export function useDocumentosPropios(desde: string, hasta: string) {
+export const POR_PAGINA = 50
+export type PaginaDocumentos = { cuantos: number; total: number; falta: number; filas: DocumentoPropio[] }
+type Pedida = { desde: string; hasta: string; que: 'facturas' | 'facturados' | 'estos'; texto?: string; pagina?: number; ids?: string[] }
+
+/** De 50 en 50; busca y suma en todo el periodo, no solo en lo que se ve. */
+export function useDocumentosPagina({ desde, hasta, que, texto = '', pagina = 1, ids }: Pedida) {
   return useQuery({
-    queryKey: [...RAIZ, 'lista', desde, hasta] as const,
-    enabled: !!desde && !!hasta,
-    queryFn: async (): Promise<DocumentoPropio[]> => {
-      const filas = await rpc<DocumentoPropio[]>('facturacion_documentos_lista', { p_desde: desde, p_hasta: hasta })
-      return filas.map((d) => ({ ...d, total: Number(d.total), falta: d.falta === null ? null : Number(d.falta) }))
+    queryKey: [...RAIZ, 'lista', que, desde, hasta, texto, pagina, ids ?? null] as const,
+    enabled: !!desde && !!hasta && (que !== 'estos' || !!ids?.length),
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<PaginaDocumentos> => {
+      const r = await rpc<PaginaDocumentos>('facturacion_documentos_pagina', { p_desde: desde, p_hasta: hasta, p_que: que, p_texto: texto || null, p_pagina: pagina, p_ids: ids ?? null })
+      return { cuantos: r.cuantos, total: Number(r.total), falta: Number(r.falta), filas: r.filas.map((d) => ({ ...d, total: Number(d.total), falta: d.falta === null ? null : Number(d.falta) })) }
     },
   })
 }

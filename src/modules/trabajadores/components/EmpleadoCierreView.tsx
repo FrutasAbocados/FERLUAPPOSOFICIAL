@@ -11,6 +11,7 @@ import {
   Truck,
   Wallet,
 } from 'lucide-react'
+import { ajustarCierre, mismaEntrega } from '../lib/cierre-ajuste'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { euros } from '@/shared/lib/format'
@@ -65,8 +66,6 @@ const desdePedido = (e: EntregaPrehecha): RepartoUI => ({
   _habitual: e.habitual,
   _numero: e.numero_documento,
 })
-const mismaEntrega = (r: RepartoUI, e: EntregaPrehecha) =>
-  !r.cobro_anterior && (r.contact_id ? r.contact_id === e.contact_id : r.contact_nombre === e.contact_nombre) && Math.abs(Number(r.importe) - Number(e.importe)) < 0.02
 
 const GASTO_TIPOS: { tipo: GastoTipo; label: string; emoji: string }[] = [
   { tipo: 'gasolina', label: 'Gasolina', emoji: '⛽' },
@@ -189,6 +188,16 @@ function CierreForm({
       _incAbierta: !!l.incidencia_texto,
     })),
   )
+  // Un pedido cambia de manos con el cierre abierto: se ajusta solo.
+  const [visto, setVisto] = useState(prehecho)
+  const [cambio, setCambio] = useState<string | null>(null)
+  if (prehecho !== visto) {
+    setVisto(prehecho)
+    const r = ajustarCierre(repartos, visto, prehecho, desdePedido)
+    setRepartos(r.lineas)
+    const aviso = [r.dentro.length && `Ahora llevas ${r.dentro.join(', ')}.`, r.fuera.length && `Ya no llevas ${r.fuera.join(', ')}.`].filter(Boolean).join(' ')
+    if (aviso) setCambio(aviso)
+  }
   const [gastos, setGastos] = useState<GastoUI[]>(() =>
     (initial?.gastos ?? []).map((g) => ({
       _key: g.id,
@@ -351,6 +360,7 @@ function CierreForm({
       </Section>
 
       <Section icon={<Truck className="h-4 w-4" />} title="Repartos del día" subtitle="Cada entrega realizada">
+        {cambio && <p role="status" className="mb-2 rounded-md bg-[var(--amber)]/12 px-3 py-2 text-sm text-[var(--amber)]">{cambio}</p>}
         {conHabitual && (
           <Button type="button" variant="secondary" className="mb-2 w-full" onClick={() => setRepartos((p) => p.map((x) => (x.forma_pago || !x._habitual ? x : { ...x, forma_pago: x._habitual })))}>
             Todos como la última vez

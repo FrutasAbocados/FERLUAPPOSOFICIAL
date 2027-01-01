@@ -339,6 +339,21 @@ export function useCobrar() {
   })
 }
 
+/** Varias facturas de una vez: o se cobran todas o ninguna. */
+export function useCobrarVarias() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { ids: string[]; fecha: string; metodo: MetodoCobro; total: number }) => {
+      const { error } = await supabase.rpc('cobros_cobrar_varias', {
+        p_ids: input.ids, p_fecha: input.fecha, p_metodo: input.metodo, p_total: Math.round(input.total * 100) / 100,
+      })
+      if (error) throw error
+    },
+    // También si falla: la lista puede haber cambiado.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['cobros'] }),
+  })
+}
+
 export function useDeleteMovimiento() {
   const qc = useQueryClient()
   return useMutation({
