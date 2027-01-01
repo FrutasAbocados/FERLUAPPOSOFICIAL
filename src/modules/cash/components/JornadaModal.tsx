@@ -511,7 +511,8 @@ function JornadaForm({
                           updLinea(l._key, { importe: Number(ev.target.value) })
                         }
                         placeholder="0,00"
-                        className="h-8 min-w-0 w-full text-right md:w-24"
+                        inputMode="decimal"
+                        className="h-8 min-w-0 w-full px-2 text-right tabular-nums [appearance:textfield] md:w-24 [&::-webkit-inner-spin-button]:appearance-none"
                       />
                     )}
                     <select
