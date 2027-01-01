@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, ChevronDown, Loader2, Lock, Pencil, Plus, Printer, Scale, Trash2, TriangleAlert, X } from 'lucide-react'
 import { MOTIVOS_SIN_FACTURA, useMarcarSinFactura, type MotivoSinFactura } from '@/modules/facturacion/lib/documentos-queries'
 import { AnadirVenta, Buscador } from './AnadirVenta'
+import { EliminarPedido } from './EliminarPedido'
 import { InventarioNave } from './InventarioNave'
 import { PasarPedido, SelectorRepartidor } from './SelectorRepartidor'
 import { TareasNave } from './TareasNave'
@@ -86,6 +87,13 @@ export function NaveView() {
       onToggle={() => setAbierto(abierto === p.id ? null : p.id)} onConfirmado={() => setUltimo(p.id)} />
   )
   const ver = (t: 'hacer' | 'hechos') => { setPestana(t); setAbierto(null); setUltimo(null) }
+  /** Al salir de «Nueva factura», deja abierto y a la vista el pedido. */
+  const irA = (id: string) => {
+    setNueva(false)
+    ver(terminados.some((p) => p.id === id) ? 'hechos' : 'hacer')
+    setAbierto(id)
+    setTimeout(() => document.getElementById(`pedido-${id}`)?.scrollIntoView({ block: 'start' }), 100)
+  }
 
   return (
     <div className="space-y-3 p-3 md:p-6">
@@ -105,7 +113,7 @@ export function NaveView() {
         )}
       </div>
 
-      {nueva && puedeAnadir && <AnadirVenta fecha={fecha} esAdmin={esAdmin} pedidos={pedidos} onCancelar={() => setNueva(false)} onHecho={(id) => { setNueva(false); ver('hacer'); setAbierto(id) }} />}
+      {nueva && puedeAnadir && <AnadirVenta fecha={fecha} esAdmin={esAdmin} pedidos={pedidos} onCancelar={() => setNueva(false)} onHecho={irA} onAbrir={irA} />}
 
       <div role="tablist" aria-label="Pedidos" className="grid grid-cols-2 gap-1 rounded-md border border-[var(--line)] p-1">
         {([['hacer', 'Por hacer', porHacer.length], ['hechos', 'Hechos', terminados.length]] as const).map(([t, texto, n]) => (
@@ -223,7 +231,7 @@ function PedidoNave({
   const completado = completo(pedido)
   const bloqueado = !!pedido.cerrado && !esAdmin
   return (
-    <div className={`border-t border-[var(--line)] ${abierto ? 'bg-[var(--surface)]' : ''}`}>
+    <div id={`pedido-${pedido.id}`} className={`scroll-mt-3 border-t border-[var(--line)] ${abierto ? 'bg-[var(--surface)]' : ''}`}>
       <button type="button" aria-expanded={abierto} onClick={onToggle} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left">
         <span className="w-10 shrink-0 text-xs tabular-nums text-[var(--ink-mute)]">{pedido.horario}</span>
         <span className={`min-w-0 flex-1 text-sm text-[var(--ink)] ${abierto ? 'font-semibold' : 'truncate'}`}>{pedido.cliente}</span>
@@ -249,12 +257,18 @@ function PedidoNave({
           {pedido.faltas && <div className="text-[var(--ink-dim)]"><b>Hay que comprar:</b> {pedido.faltas}</div>}
         </div>
       )}
-      {abierto && !esAdmin && !pedido.cerrado && <div className="flex justify-end px-3 pb-2 empty:hidden"><PasarPedido pedido={pedido} fecha={fecha} /></div>}
+      {abierto && !esAdmin && !pedido.cerrado && (
+        <div className="flex flex-wrap justify-end gap-2 px-3 pb-2 empty:hidden">
+          <PasarPedido pedido={pedido} fecha={fecha} />
+          <EliminarPedido pedido={pedido} fecha={fecha} esAdmin={false} />
+        </div>
+      )}
       {abierto && esAdmin && (
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] px-3 py-2">
           <SelectorRepartidor pedido={pedido} fecha={fecha} />
           {!pedido.documento && <SelectorDocumento pedido={pedido} fecha={fecha} />}
           <AvisoPedido key={pedido.notas ?? ''} pedido={pedido} fecha={fecha} />
+          <EliminarPedido pedido={pedido} fecha={fecha} esAdmin />
         </div>
       )}
       {abierto && (bloqueado || (completado && !corrigiendo)

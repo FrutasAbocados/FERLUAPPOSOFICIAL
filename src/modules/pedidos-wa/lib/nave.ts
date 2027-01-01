@@ -173,11 +173,25 @@ export const catalogoOpciones = queryOptions({
 })
 export const useCatalogoNave = () => useQuery(catalogoOpciones)
 
+/** Lo que se le cobra a ese cliente por un producto y por qué se cuenta (kilo, unidad…). Sin precio conocido, null. */
+export function usePrecioDeCliente(quien: { pedidoId: string | null; clienteId: string | null }, producto: string, unidad: string) {
+  return useQuery({
+    queryKey: ['pedidos-wa', 'nave-precio', quien.pedidoId ?? quien.clienteId, producto, unidad] as const,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('pedidos_wa_nave_precio', { p_pedido_id: quien.pedidoId, p_cliente_id: quien.clienteId, p_producto: producto, p_unidad: unidad })
+      if (error) throw error
+      const r = data as { precio: unknown; medida: string }
+      return { precio: n(r.precio), medida: r.medida }
+    },
+  })
+}
+
 /** Devuelve el id del pedido al que se añadió. */
 export function useAnadirVenta(fechaReparto: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (input: { pedidoId: string | null; clienteId: string | null; papel?: Papel | null; lineas: { producto: string; cantidad: number; unidad: string }[] }): Promise<string> => {
+    mutationFn: async (input: { pedidoId: string | null; clienteId: string | null; papel?: Papel | null; lineas: { producto: string; cantidad: number; unidad: string; precio?: number }[] }): Promise<string> => {
       const { data, error } = await supabase.rpc('pedidos_wa_nave_anadir', {
         p_pedido_id: input.pedidoId, p_cliente_id: input.clienteId, p_fecha_reparto: fechaReparto, p_lineas: input.lineas,
       })

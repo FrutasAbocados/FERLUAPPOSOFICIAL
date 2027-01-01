@@ -12,6 +12,7 @@ import { compartirPdf, imprimirPdf } from '../lib/exportacion/albaranA4Imprimir'
 import { diaInicial, importeAprox, leerHora, lineaRuta, papelRuta, sumarDias, type RutaPersona as Ruta } from '../lib/hojaRuta'
 import { hoyMadrid, useCambiarParadas, useEmisionPropiaActiva, useGuardarAviso, useOrdenarRuta, type NavePedido } from '../lib/nave'
 import { preparado, useRutas } from '../lib/rutas'
+import { EliminarPedido } from './EliminarPedido'
 import { CambiosReparto, SelectorRepartidor, TodoElReparto } from './SelectorRepartidor'
 import { TareasNave } from './TareasNave'
 
@@ -311,6 +312,7 @@ function ParadaEditable({ pedido, n, ultima, fecha, editable, arrastra }: { pedi
               onBlur={(e) => { const v = e.target.value.trim(); if (v !== (pedido.faltas ?? '')) cambiar.mutate({ pedidos: [pedido.id], cambio: { faltas: v || null } }, fallo('No se guardó')) }} />
             <input key={`n${pedido.notas}`} defaultValue={pedido.notas ?? ''} placeholder="Aviso para el equipo" aria-label={`Aviso para ${pedido.cliente}`} className={`${CAMPO} text-[var(--amber)]`}
               onBlur={(e) => { const v = e.target.value; if (v.trim() !== (pedido.notas ?? '')) aviso.mutate({ pedidoId: pedido.id, aviso: v }, fallo('No se guardó el aviso')) }} />
+            <span className="empty:hidden"><EliminarPedido pedido={pedido} fecha={fecha} esAdmin /></span>
           </div>
         ) : <Avisos pedido={pedido} />}
       </div>

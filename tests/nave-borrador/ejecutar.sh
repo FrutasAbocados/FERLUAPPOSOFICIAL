@@ -43,3 +43,5 @@ psql -d "${db}_sin" -v ON_ERROR_STOP=1 -v programa="$(command -v node) $PWD/test
 p -f tests/nave-borrador/verifactu.sql
 p -f tests/nave-borrador/verifactu-envio.sql
 p -f tests/nave-borrador/precio.sql
+p < <(sed '/owner to postgres;$/d' supabase/migrations/20270101210000_*.sql)
+p -f tests/nave-borrador/borrar.sql
