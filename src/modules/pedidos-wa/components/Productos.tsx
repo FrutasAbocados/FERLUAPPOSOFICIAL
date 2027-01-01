@@ -137,7 +137,7 @@ function FilaProducto({
     const ok = await confirm({
       title: `¿Eliminar "${producto.primer_uso}"?`,
       description: esMapeado
-        ? 'Se quitará el vínculo con Holded y desaparecerá de la lista.'
+        ? 'Se quitará el vínculo con el catálogo y desaparecerá de la lista.'
         : 'Se eliminará de la lista de productos. No se puede deshacer.',
       confirmLabel: 'Eliminar',
       variant: 'danger',
@@ -228,7 +228,7 @@ function FilaProducto({
               autoFocus
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Escribe para buscar en Holded…"
+              placeholder="Escribe para buscar en el catálogo…"
               className="h-9 pl-8"
             />
           </div>

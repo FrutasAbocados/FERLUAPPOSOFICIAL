@@ -82,7 +82,7 @@ export function ResumenIvaPanel({ desde, hasta }: { desde: string; hasta: string
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-[var(--line)] pt-2 text-xs">
             <span className="text-[var(--ink-mute)]">
-              Datos de Holded y compras locales. Sin gastos que no pasan por Holded, rectificativas con el signo de Holded y sin borradores.
+              Ventas y compras de la app; lo anterior a 2027, de Holded. Sin otros gastos, rectificativas con su signo y sin borradores.
             </span>
             <span className="text-sm font-semibold tabular-nums text-[var(--ink)]">
               {resultado >= 0 ? 'A ingresar' : 'A compensar'}: {euros(Math.abs(resultado))}

@@ -35,7 +35,7 @@ async function exportarConciliacion(filas: FilaConciliacion[], desde: string, ha
     { header: 'Ordenante / concepto', key: 'concepto', width: 40 },
     { header: 'Referencia', key: 'detalle', width: 30 },
     { header: 'Facturas citadas', key: 'citadas', width: 20 },
-    { header: 'Cliente (Holded)', key: 'cliente', width: 28 },
+    { header: 'Cliente', key: 'cliente', width: 28 },
     { header: 'Total facturas', key: 'total', width: 14 },
     { header: 'Diferencia', key: 'dif', width: 12 },
     { header: 'Estado', key: 'estado', width: 20 },
@@ -204,7 +204,7 @@ export function BancoPanel({ desde, hasta }: { desde: string; hasta: string }) {
                     <td className="px-2 py-1">
                       {f.facturas.length === 0 ? '—' : f.facturas.map((x) => (
                         <div key={x.numero} className={x.no_encontrada ? 'text-[var(--amber)]' : ''}>
-                          {x.numero}{x.cliente ? ` · ${x.cliente}` : ''}{x.no_encontrada ? ' · no está en Holded' : ''}
+                          {x.numero}{x.cliente ? ` · ${x.cliente}` : ''}{x.no_encontrada ? ' · no se encuentra' : ''}
                         </div>
                       ))}
                     </td>

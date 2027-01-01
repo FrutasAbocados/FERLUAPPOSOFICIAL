@@ -94,21 +94,21 @@ export function ListaPedidosHoy() {
   const { data: logsMap } = useHoldedLastLogs(fecha, idsList, lista)
 
   const confirmables = useMemo(
-    () => lista.filter(p =>
+    () => propia ? [] : lista.filter(p =>
       p.estado === 'pendiente'
       && !p.holded_invoice_id
       && p.cliente?.tipo_factura === 'HOLDED'
       && !!p.cliente?.holded_contact_id
       && !!p.cliente?.holded_doc_type,
     ),
-    [lista],
+    [lista, propia],
   )
 
   const onConfirmarTodos = async () => {
     if (confirmables.length === 0) return
     const ok = await confirm({
       title: `¿Confirmar ${confirmables.length} pedido${confirmables.length === 1 ? '' : 's'}?`,
-      description: propia ? 'Ya están en la hoja de ruta. La factura o el albarán sale al pesarlos.' : 'Se creará un borrador en Holded por cada uno. Los chicos editarán pesos y precios antes de emitir.',
+      description: 'Se creará un borrador en Holded por cada uno. Los chicos editarán pesos y precios antes de emitir.',
       confirmLabel: 'Confirmar todos',
     })
     if (!ok) return
@@ -125,7 +125,7 @@ export function ListaPedidosHoy() {
     setConfirmandoTodos(false)
     toast({
       title: `${okCount} confirmado${okCount === 1 ? '' : 's'}`,
-      description: errCount > 0 ? `${errCount} fallaron — revisa la app` : propia ? 'La factura o el albarán sale al pesarlos' : 'Generando borradores en Holded…',
+      description: errCount > 0 ? `${errCount} fallaron — revisa la app` : 'Generando borradores en Holded…',
       variant: errCount > 0 ? 'error' : 'success',
     })
   }
@@ -258,13 +258,13 @@ function PedidoCard({ pedido, log }: { pedido: Pedido; log: HoldedLastLog | null
   }, [lineas])
 
   // Preparado y entregado los pone el trabajo de la nave, no un botón de aquí.
-  const siguiente = propia && pedido.estado !== 'pendiente' ? undefined : SIGUIENTE_ESTADO[pedido.estado]
+  const siguiente = propia ? undefined : SIGUIENTE_ESTADO[pedido.estado]
 
   const onAvanzar = async () => {
     if (!siguiente) return
     if (siguiente === 'confirmado') {
       // Pre-check: si hay líneas sin precio histórico, avisar antes
-      if (!propia) try {
+      try {
         const dr = await subirHolded.mutateAsync({ pedido_id: pedido.id, fecha, dry_run: true })
         if ('dry_run' in dr) {
           const sinPrecio = dr.summary.no_resueltas
@@ -286,7 +286,7 @@ function PedidoCard({ pedido, log }: { pedido: Pedido; log: HoldedLastLog | null
         {
           onSuccess: () => toast({
             title: 'Confirmado',
-            description: propia ? 'La factura o el albarán sale al pesarlo' : 'Generando borrador en Holded…',
+            description: 'Generando borrador en Holded…',
             variant: 'success',
           }),
           onError: (e: Error) => toast({ title: 'Error', description: e.message, variant: 'error' }),
@@ -385,7 +385,7 @@ function PedidoCard({ pedido, log }: { pedido: Pedido; log: HoldedLastLog | null
         </button>
 
         <div className="flex shrink-0 items-center gap-2">
-          {!(propia && pedido.estado === 'confirmado') && (
+          {!(propia && (pedido.estado === 'confirmado' || pedido.estado === 'pendiente')) && (
             <span className={cn(
               'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
               ESTADO_STYLE[pedido.estado],

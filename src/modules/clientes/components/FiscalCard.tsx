@@ -323,7 +323,6 @@ function FiscalCardInner({ cliente, canManage }: { cliente: ClienteFiscal; canMa
               Revisado {cliente.revisado_at ? new Date(cliente.revisado_at).toLocaleDateString('es-ES') : ''}. Cualquier cambio fiscal anulará esta validación.
             </p>
           ) : null}
-          <p className="mt-1 font-mono text-[9px] text-[var(--color-ink-3)]">Holded legacy: {cliente.holded_contact_id ?? 'sin vínculo'}</p>
         </div>
       </div>
     </div>

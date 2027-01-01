@@ -103,7 +103,7 @@ function CierreFormContent({ fecha, cierre, onClose, readOnly }: Props) {
                 onClick={handleAutorellenar}
                 disabled={autorellenando}
                 className="gap-1.5 text-xs"
-                title="Rellena efectivo, tarjeta, compras, pedidos y deuda desde Cierre día + Holded"
+                title="Rellena efectivo, tarjeta, compras, pedidos y deuda desde Cierre día y las facturas"
               >
                 {autorellenando
                   ? <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -75,7 +75,7 @@ export function UnificacionProductos() {
         <div className="border-t border-[var(--color-border)] p-3">
           <div className="mb-3 flex items-start justify-between gap-2">
             <p className="text-[11px] text-[var(--color-ink-3)]">
-              Productos que aparecen en pedidos o inventario sin estar vinculados al catálogo Holded.
+              Productos que aparecen en pedidos o inventario sin estar vinculados al catálogo.
               Sin vínculo, el cotejo no los agrupa correctamente.
             </p>
             {altaConfianza.length > 0 && (
@@ -204,7 +204,7 @@ function FilaMapeo({ sugerencia: s }: { sugerencia: SugerenciaMapeo }) {
                 type="text"
                 value={busqueda}
                 onChange={e => setBusqueda(e.target.value)}
-                placeholder="Buscar en catálogo Holded…"
+                placeholder="Buscar en el catálogo…"
                 autoFocus
                 className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] py-1 pl-6 pr-2 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
               />

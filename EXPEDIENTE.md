@@ -21,6 +21,8 @@
   - Lo cerrado queda apuntado a quien lo llevó (`pedidos_wa_reparto_fijado`): cambiar la ruta de otro no reabre ni mueve un pedido ya cerrado, y anular un pedido desde las 4:00 deja los demás donde estaban.
   - Facturación separa «Facturas» y «Albaranes» (por cliente y mes, con sus albaranes dentro y el botón de facturar). Cada documento dice cómo va su cobro: cobrado y con qué, faltan X, pendiente, cierre por aprobar o sin cierre. Se casa solo con el cierre y con Cobros (`facturacion_documentos_lista`).
   - Caja › Cierre día: sale quien lleva ruta y no ha cerrado, también los socios, que no tienen cuenta; al abrirlo viene hecho con lo pesado y solo se marca cómo ha pagado cada uno. Nadie del equipo manda el cierre de un día que no ha llegado.
+  - Ya no hay pedidos «pendientes» ni botón «Confirmar» (`pedidos_wa_sin_pendientes`): era para Holded, y un pedido sin confirmar se podía pesar y salía sin factura ni albarán.
+  - Manager cuenta las facturas y los albaranes propios al momento (comprobado en producción con una operación deshecha) y no deja borrarlos. Los textos de Holded que quedaban a la vista, fuera; lo de 2026 sigue leyéndose de allí hasta cerrar el año.
   - Velocidad: abrir cualquier pantalla, 1,6 s con red y móvil lentos simulados. Una consulta tarda ~1 s la primera vez de cada conexión y milésimas después, con todo en memoria. HIPÓTESIS: al servidor le falta memoria.
   - Marcha atrás: interruptor a `false`.
   - PENDIENTE: ver la primera factura real F2027-00001 en papel, en Cobros y en Manager; un iPhone y la impresora reales; borrar las llaves temporales; saber si la base tiene copias automáticas del proveedor.

@@ -3,6 +3,8 @@ reset test.uid;
 do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date; v uuid; r jsonb; begin
  h:=(now() at time zone 'Europe/Madrid')::date;
  insert into pedidos_wa(fecha,estado,cliente_id) values (h-1,'pendiente',c) returning id into v;
+ assert (select estado from pedidos_wa where id=v)='confirmado', 'un pedido sin confirmar se pesaba y salía sin factura';
+ update pedidos_wa set estado='cancelado' where id=v;  delete from facturacion_borradores where pedido_wa_id=v;
  insert into pedidos_wa_lineas(pedido_id,orden,producto_normalizado,cantidad,unidad,precio,iva) values (v,1,'Tomate',10,'kg',2,4),(v,2,'Grosella nueva',8,'unidad',null,4);
  update pedidos_wa set estado='confirmado' where id=v;
  perform facturacion_crear_borrador_desde_pedido_internal(v) where not exists(select 1 from facturacion_borradores where pedido_wa_id=v);

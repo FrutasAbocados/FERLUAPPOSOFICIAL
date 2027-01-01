@@ -604,7 +604,7 @@ function DetalleEmpleado({ empleado, onClose }: { empleado: EstadoActual; onClos
                           product_id: p.product_id,
                           price: p.ultimo_precio == null ? l.price : String(Number(p.ultimo_precio).toFixed(2)),
                         })}
-                        placeholder="Producto (catálogo Holded)"
+                        placeholder="Producto del catálogo"
                       />
                       <div className="grid grid-cols-[1fr_1fr_auto_auto] items-end gap-2 md:contents">
                         <Input type="number" step="0.01" min="0" placeholder="Kg" value={l.units}
