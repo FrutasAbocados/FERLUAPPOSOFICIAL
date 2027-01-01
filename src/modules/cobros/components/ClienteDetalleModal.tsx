@@ -5,10 +5,11 @@ import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { confirm } from '@/shared/lib/confirm'
+import { errorMessage } from '@/shared/lib/errors'
 import { toast } from '@/shared/lib/toast'
 import { Modal } from './Modal'
 import {
-  useCobrar,
+  useCobrarVarias,
   useClientes,
   useDeleteMovimiento,
   useMovimientosCliente,
@@ -53,7 +54,7 @@ function ClienteDetalleContent({ cliente, onCobrar }: ContentProps) {
   const movs = useMovimientosCliente(cliente.id)
   const upsert = useUpsertCliente()
   const del = useDeleteMovimiento()
-  const cobrar = useCobrar()
+  const cobrarVarias = useCobrarVarias()
 
   const [editando, setEditando] = useState(false)
   const [forma, setForma] = useState<FormaPago>(cliente.forma_pago)
@@ -108,20 +109,11 @@ function ClienteDetalleContent({ cliente, onCobrar }: ContentProps) {
   const cobrarMulti = async () => {
     setMultiLoading(true)
     try {
-      for (const m of selectedMovs) {
-        const pend = importePendiente(m)
-        await cobrar.mutateAsync({
-          id: m.id,
-          fecha_cobro: multiDate,
-          importe_cobrado: Number(m.importe_cobrado ?? 0) + pend,
-          metodo_cobro: multiMetodo,
-          importe_total: Number(m.importe),
-        })
-      }
+      await cobrarVarias.mutateAsync({ ids: selectedMovs.map((m) => m.id), fecha: multiDate, metodo: multiMetodo, total: totalSelected })
       setSelectedIds(new Set())
       setMultiOpen(false)
     } catch (e) {
-      toast({ title: 'Error al cobrar', description: e instanceof Error ? e.message : '', variant: 'error' })
+      toast({ title: 'No se ha cobrado ninguna', description: errorMessage(e), variant: 'error' })
     } finally {
       setMultiLoading(false)
     }

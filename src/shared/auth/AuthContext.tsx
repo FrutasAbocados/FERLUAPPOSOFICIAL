@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js'
 import { supabase } from '@/shared/lib/supabase'
 import type { Profile, Role } from '@/shared/types'
 import { clearSentryUser, setSentryUser } from '@/shared/lib/sentry'
+import { conRed } from '@/shared/lib/cola'
+import { borrarCopia, borrarSesion, guardarPerfil, perfilGuardado, sesionGuardada } from '@/shared/lib/copia-movil'
 import { AuthContext, type AuthContextValue, type AuthState } from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({
-    loading: true,
-    user: null,
-    session: null,
-    profile: null,
+  const qc = useQueryClient()
+  // Con la sesión y el perfil en el móvil se entra al momento, también sin conexión.
+  const [state, setState] = useState<AuthState>(() => {
+    const session = sesionGuardada()
+    const profile = session && perfilGuardado(session.user.id)
+    return profile ? { loading: false, user: session.user, session, profile } : { loading: true, user: null, session: null, profile: null }
   })
+  const cerrada = useRef(false)
   const profileRef = useRef<Profile | null>(null)
   const inFlightUserIdRef = useRef<string | null>(null)
   const inFlightPromiseRef = useRef<Promise<Profile | null> | null>(null)
@@ -33,16 +38,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .maybeSingle()
         if (error) {
           console.warn('No se pudo cargar perfil:', error.message)
-          return null
+          return perfilGuardado(user.id)
         }
-        if (!data) return null
-        return {
+        if (!data) { guardarPerfil(null); return null }
+        const perfil: Profile = {
           id: data.id,
           email: data.email,
           display_name: data.display_name,
           role: data.role as Role,
           created_at: data.created_at,
         }
+        guardarPerfil(perfil)
+        return perfil
       })().finally(() => {
         if (inFlightUserIdRef.current === user.id) {
           inFlightUserIdRef.current = null
@@ -54,7 +61,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return promise
     }
 
-    const sync = async (session: Session | null, event?: AuthChangeEvent) => {
+    const sync = async (recibida: Session | null, event?: AuthChangeEvent) => {
+      // Ya ha salido: una renovación que llegue tarde no vuelve a abrir la sesión.
+      if (cerrada.current) { borrarSesion(); return }
+      if (event === 'SIGNED_OUT') { borrarCopia(); qc.clear() }
+      // Sin conexión no se puede renovar y llega vacía, pero sigue siendo la misma persona.
+      const session = recibida ?? (event === 'SIGNED_OUT' ? null : sesionGuardada())
       const user = session?.user ?? null
       const currentProfile = profileRef.current
 
@@ -71,6 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         : await loadProfile(user)
 
       if (!active) return
+      // Ha salido mientras llegaba el perfil: no se abre ni queda nada guardado.
+      if (cerrada.current) { borrarSesion(); return }
       initialized = true
       profileRef.current = profile
       setState({ loading: false, user, session, profile })
@@ -98,16 +112,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false
       sub.subscription.unsubscribe()
     }
-  }, [])
+  }, [qc])
 
   const signIn: AuthContextValue['signIn'] = useCallback(async (email, password) => {
+    const salio = cerrada.current
+    cerrada.current = false
     const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error && salio) { cerrada.current = true; borrarSesion() }
     return { error: error?.message ?? null }
   }, [])
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut()
-  }, [])
+    cerrada.current = true
+    // Sin conexión no se puede avisar al servidor, pero en el móvil se sale igual.
+    await conRed(() => supabase.auth.signOut(), 4000).catch(() => undefined)
+    borrarSesion()
+    qc.clear()
+    profileRef.current = null
+    setState({ loading: false, user: null, session: null, profile: null })
+    clearSentryUser()
+  }, [qc])
 
   const value = useMemo<AuthContextValue>(
     () => ({ ...state, signIn, signOut }),

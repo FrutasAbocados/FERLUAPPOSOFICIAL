@@ -47,7 +47,7 @@ export function PedidosWaPage() {
   const [params] = useSearchParams()
   // Con la emisión propia, la hoja de ruta se hace sola y es la misma que ven los repartidores.
   const propia = useEmisionPropiaActiva().data === true
-  const [tab, setTab] = useState<Tab>(params.get('tab') === 'compras-prov' ? 'compras-prov' : 'wa-auto')
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'compras-prov' ? 'compras-prov' : params.get('tab') === 'pesar' && propia ? 'pesar' : 'wa-auto')
   const [mas, setMas] = useState(false)
   const diario = propia ? [...DIARIO, PESAR] : DIARIO
   const enMas = MAS.some(([k]) => k === tab)

@@ -11,7 +11,7 @@ import { compartirPdf, imprimirPdf } from '../lib/exportacion/albaranA4Imprimir'
 import { diaInicial, leerHora, lineaRuta, papelRuta, sumarDias, type RutaPersona as Ruta } from '../lib/hojaRuta'
 import { hoyMadrid, useCambiarParadas, useEmisionPropiaActiva, useGuardarAviso, useOrdenarRuta, type NavePedido } from '../lib/nave'
 import { preparado, useRutas } from '../lib/rutas'
-import { SelectorRepartidor, TodoElReparto } from './SelectorRepartidor'
+import { CambiosReparto, SelectorRepartidor, TodoElReparto } from './SelectorRepartidor'
 import { TareasNave } from './TareasNave'
 
 type RutaPersona = Ruta<NavePedido>
@@ -213,6 +213,7 @@ export function HojaRutaDia() {
           {rutas.filter((r) => r.paradas.length).map((r) => <RutaEditable key={r.id ?? ''} ruta={r} generales={generales} fecha={fecha} editable={esAdmin} />)}
         </div>
       )}
+      {esAdmin && <CambiosReparto fecha={fecha} />}
       <TareasNave fecha={fecha} esAdmin={esAdmin} />
     </div>
   )

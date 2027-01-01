@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { conRed } from '@/shared/lib/cola'
 import { supabase } from '@/shared/lib/supabase'
 import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
 import type {
@@ -17,8 +18,10 @@ export type MiCierre = {
 } | null
 
 // ── Cierre propio del repartidor para una fecha (origen='empleado') ──────
-export function useMiCierre(empleadoId: string | undefined, fecha: string) {
-  return useQuery({
+export const useMiCierre = (empleadoId: string | undefined, fecha: string) => useQuery(miCierreOpciones(empleadoId, fecha))
+
+export function miCierreOpciones(empleadoId: string | undefined, fecha: string) {
+  return queryOptions({
     queryKey: ['cierre-empleado', empleadoId, fecha] as const,
     enabled: !!empleadoId && !!fecha,
     queryFn: async (): Promise<MiCierre> => {
@@ -68,20 +71,24 @@ export type EnviarCierreInput = {
   gastos: GastoInput[]
 }
 
+export const datosCierre = (input: EnviarCierreInput) => ({
+  p_fecha: input.fecha,
+  p_hora_inicio: input.hora_inicio,
+  p_hora_fin: input.hora_fin,
+  p_notas: input.notas,
+  p_efectivo_billetes: input.efectivo_billetes,
+  p_efectivo_monedas: input.efectivo_monedas,
+  p_lineas: input.lineas,
+  p_gastos: input.gastos,
+})
+
 export function useEnviarCierre() {
   const qc = useQueryClient()
   return useMutation({
+    // Sin conexión falla al momento, para apuntarlo en el móvil en vez de quedarse esperando.
+    networkMode: 'always',
     mutationFn: async (input: EnviarCierreInput): Promise<string> => {
-      const { data, error } = await supabase.rpc('repartos_jornada_empleado_guardar', {
-        p_fecha: input.fecha,
-        p_hora_inicio: input.hora_inicio,
-        p_hora_fin: input.hora_fin,
-        p_notas: input.notas,
-        p_efectivo_billetes: input.efectivo_billetes,
-        p_efectivo_monedas: input.efectivo_monedas,
-        p_lineas: input.lineas,
-        p_gastos: input.gastos,
-      })
+      const { data, error } = await conRed((corte) => supabase.rpc('repartos_jornada_empleado_guardar', datosCierre(input)).abortSignal(corte))
       if (error) throw error
       return data as string
     },
@@ -103,17 +110,23 @@ export type EntregaPrehecha = {
   pesado: boolean
 }
 
+export async function pedirPrehecho(fecha: string, empleadoId?: string | null): Promise<EntregaPrehecha[]> {
+  const { data, error } = await supabase.rpc('pedidos_wa_cierre_prehecho', { p_fecha: fecha, ...(empleadoId ? { p_empleado_id: empleadoId } : {}) })
+  if (error) throw error
+  return ((data ?? []) as EntregaPrehecha[]).map((e) => ({ ...e, importe: e.importe == null ? null : Number(e.importe) }))
+}
+export const prehechoOpciones = (fecha: string, empleadoId?: string | null) => queryOptions({
+  queryKey: ['cierre-prehecho', fecha, empleadoId ?? 'yo'] as const,
+  queryFn: () => pedirPrehecho(fecha, empleadoId),
+})
+
 /** Sin `empleadoId`, el propio. Administración puede pedir el de cualquiera; `null` = todavía nadie elegido. */
 export function useCierrePrehecho(fecha: string, empleadoId?: string | null) {
   const { data: activa = false } = useEmisionPropiaActiva()
   return useQuery({
-    queryKey: ['cierre-prehecho', fecha, empleadoId ?? 'yo'] as const,
+    ...prehechoOpciones(fecha, empleadoId),
     enabled: activa && empleadoId !== null,
-    queryFn: async (): Promise<EntregaPrehecha[]> => {
-      const { data, error } = await supabase.rpc('pedidos_wa_cierre_prehecho', { p_fecha: fecha, ...(empleadoId ? { p_empleado_id: empleadoId } : {}) })
-      if (error) throw error
-      return ((data ?? []) as EntregaPrehecha[]).map((e) => ({ ...e, importe: e.importe == null ? null : Number(e.importe) }))
-    },
+    refetchInterval: 60_000,
   })
 }
 

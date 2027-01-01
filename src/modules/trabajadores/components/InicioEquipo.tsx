@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { format, startOfMonth } from 'date-fns'
-import { ChevronRight, ClipboardCheck, ClipboardList, PackageX, Scale, ShoppingBasket, Truck, Weight, type LucideIcon } from 'lucide-react'
+import { ChevronRight, ClipboardCheck, ClipboardList, PackageX, Plus, Scale, ShoppingBasket, Truck, Weight, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useResumenRuta } from '@/modules/pedidos-wa/lib/rutas'
 import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
@@ -34,6 +34,11 @@ export function InicioEquipo() {
         <FicharButton empleadoId={empleado.id} />
         <Boton to={ir('cierre')} Icon={ClipboardCheck} titulo="Mi cierre" detalle="Al acabar el reparto" />
       </div>
+      {(emisionPropia || previa) && (
+        <Link to={`${ir('nave')}&nueva=1`} className="flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--mint)] px-4 text-sm font-bold text-[var(--mint)]">
+          <Plus className="h-5 w-5" aria-hidden /> Nueva factura o albarán
+        </Link>
+      )}
       <TurnoHoyBanner empleadoId={empleado.id} />
       <div className="flex gap-2">
         {pequenos.map(([l, Icon, k]) => (

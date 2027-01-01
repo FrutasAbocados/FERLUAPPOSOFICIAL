@@ -2,7 +2,7 @@ type LineaRuta = { producto: string; cantidad: number; unidad: string; notas?: s
 /** Lo que la hoja necesita de un pedido. Suelto de la app para poder probarlo con el PDF. */
 export type ParadaRuta = {
   id: string; cliente: string; repartidor: string | null; repartidor_id: string | null; mio: boolean
-  horario: string | null; notas: string | null; faltas: string | null; aparte?: boolean; sin_factura?: string | null; lineas: LineaRuta[]
+  horario: string | null; notas: string | null; faltas: string | null; aparte?: boolean; sin_factura?: string | null; papel?: 'factura' | 'albaran' | null; lineas: LineaRuta[]
 }
 type TareaRuta = { empleado_id: string | null; texto: string }
 
@@ -14,9 +14,11 @@ const UNIDAD: Record<string, [string, string]> = {
 const num = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 })
 
 /** «2 cajas Tomate (maduro)»: lo que ha pedido, como lo dice el cliente. */
-export function lineaRuta(l: LineaRuta): string {
+export const lineaRuta = (l: LineaRuta): string => partesLinea(l).join(' ')
+/** La cantidad suelta, para destacarla en el papel. */
+export function partesLinea(l: LineaRuta): [string, string] {
   const [una, varias] = UNIDAD[l.unidad] ?? [l.unidad, l.unidad]
-  return `${num.format(l.cantidad)} ${l.cantidad > 1 ? varias : una} ${l.producto}${l.notas ? ` (${l.notas})` : ''}${l.gratis ? ' (gratis)' : ''}`
+  return [`${num.format(l.cantidad)} ${l.cantidad > 1 ? varias : una}`, `${l.producto}${l.notas ? ` (${l.notas})` : ''}${l.gratis ? ' (gratis)' : ''}`]
 }
 
 /** Lo que hay que saber del papel de esa parada, si no es el normal. */

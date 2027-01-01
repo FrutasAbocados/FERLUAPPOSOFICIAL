@@ -4,9 +4,11 @@ import { CheckCircle2, ChevronDown, Loader2, Lock, Pencil, Plus, Printer, Scale,
 import { MOTIVOS_SIN_FACTURA, useMarcarSinFactura, type MotivoSinFactura } from '@/modules/facturacion/lib/documentos-queries'
 import { AnadirVenta, Buscador } from './AnadirVenta'
 import { InventarioNave } from './InventarioNave'
-import { SelectorRepartidor } from './SelectorRepartidor'
+import { PasarPedido, SelectorRepartidor } from './SelectorRepartidor'
 import { TareasNave } from './TareasNave'
 import { useAuth } from '@/shared/auth/useAuth'
+import { encolar, quitar as quitarPendiente } from '@/shared/lib/cola'
+import { esDeRed } from '@/shared/lib/cola-calc'
 import { confirm } from '@/shared/lib/confirm'
 import { errorMessage } from '@/shared/lib/errors'
 import { euros } from '@/shared/lib/format'
@@ -17,8 +19,10 @@ import { useImprimir } from '../lib/exportacion/useImprimir'
 import {
   documentosDelPedido,
   hoyMadrid,
+  PAPEL,
   revisarPrecios,
   useCambiarLinea,
+  useCambiarPapel,
   useCatalogoNave,
   useEmisionPropiaActiva,
   useGuardarAviso,
@@ -72,7 +76,7 @@ export function NaveView() {
   const porHacer = pendientes.filter((p) => !p.aparte)
   const hayMios = pedidos.some((p) => p.mio)
   const personas = [...new Set([...pendientes].sort((a, b) => Number(b.mio) - Number(a.mio)).map(quien))]
-  const [nueva, setNueva] = useState(false)
+  const [nueva, setNueva] = useState(params.get('nueva') === '1')
   const propia = useEmisionPropiaActiva().data === true
   // El equipo solo toca hoy y mañana.
   const puedeAnadir = propia && (esAdmin || fecha >= hoyMadrid())
@@ -94,14 +98,14 @@ export function NaveView() {
           onChange={(e) => { setFecha(e.target.value); ver('hacer'); setNueva(false) }}
           className="h-9 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]"
         />
-        {puedeAnadir && (
-          <button type="button" onClick={() => setNueva(true)} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--line)] px-3 text-xs font-semibold text-[var(--ink)]">
-            <Plus className="h-3.5 w-3.5" /> Venta nueva
+        {puedeAnadir && !nueva && (
+          <button type="button" onClick={() => setNueva(true)} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-md border border-[var(--mint)] px-4 text-sm font-bold text-[var(--mint)] md:ml-auto md:w-auto">
+            <Plus className="h-4 w-4" /> Nueva factura o albarán
           </button>
         )}
       </div>
 
-      {nueva && <AnadirVenta fecha={fecha} pedidos={pedidos} onCancelar={() => setNueva(false)} onHecho={(id) => { setNueva(false); ver('hacer'); setAbierto(id) }} />}
+      {nueva && puedeAnadir && <AnadirVenta fecha={fecha} esAdmin={esAdmin} pedidos={pedidos} onCancelar={() => setNueva(false)} onHecho={(id) => { setNueva(false); ver('hacer'); setAbierto(id) }} />}
 
       <div role="tablist" aria-label="Pedidos" className="grid grid-cols-2 gap-1 rounded-md border border-[var(--line)] p-1">
         {([['hacer', 'Por hacer', porHacer.length], ['hechos', 'Hechos', terminados.length]] as const).map(([t, texto, n]) => (
@@ -117,9 +121,9 @@ export function NaveView() {
           <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--mint)]" />
           <span className="min-w-0 flex-1 text-sm text-[var(--ink)]">
             <b className="block truncate">{recien.cliente}</b>
-            <span className="text-xs tabular-nums text-[var(--ink-mute)]">{recien.documento ?? 'Guardado, sin número'}</span>
+            <span className="text-xs tabular-nums text-[var(--ink-mute)]">{recien.pendiente ? 'Guardado en el móvil' : recien.documento ?? 'Guardado, sin número'}</span>
           </span>
-          <BotonImprimir key={`${recien.id}${recien.veces}`} ids={[recien.id]} />
+          {recien.pendiente ? <SinEnviar /> : <BotonImprimir key={`${recien.id}${recien.veces}`} ids={[recien.id]} />}
         </div>
       )}
 
@@ -154,7 +158,7 @@ export function NaveView() {
             <>
               <section className="ao-panel [&>div:first-child]:border-t-0" style={{ overflow: 'clip' }}>{terminados.map(fila)}</section>
               <div className="flex justify-end">
-                <BotonImprimir key={terminados.map((p) => `${p.id}${p.veces}`).join()} ids={terminados.filter(completo).map((p) => p.id)} texto="Imprimir todos" />
+                <BotonImprimir key={terminados.map((p) => `${p.id}${p.veces}`).join()} ids={terminados.filter((p) => completo(p) && !p.pendiente).map((p) => p.id)} texto="Imprimir todos" />
               </div>
             </>
           ) : <p className="py-3 text-sm text-[var(--ink-dim)]">Aún no hay ninguno confirmado.</p>)}
@@ -231,7 +235,7 @@ function PedidoNave({
             <span className="inline-flex items-center gap-1 text-xs tabular-nums text-[var(--mint)]">
               <CheckCircle2 className="h-4 w-4" /> {pedido.total !== null ? euros(pedido.total) : 'Pesado'}
             </span>
-            <span className="text-[10px] tabular-nums text-[var(--ink-mute)]">{pedido.documento ?? (pedido.sin_factura ? 'Sin factura' : 'Pesado, sin número')}</span>
+            <span className="text-[10px] tabular-nums text-[var(--ink-mute)]">{pedido.pendiente ? 'Sin enviar' : pedido.documento ?? (pedido.sin_factura ? 'Sin factura' : 'Pesado, sin número')}</span>
           </span>
         ) : pedido.aparte ? (
           <span className="text-xs text-[var(--ink-mute)]">Se hace aparte</span>
@@ -245,10 +249,11 @@ function PedidoNave({
           {pedido.faltas && <div className="text-[var(--ink-dim)]"><b>Hay que comprar:</b> {pedido.faltas}</div>}
         </div>
       )}
+      {abierto && !esAdmin && !pedido.cerrado && <div className="flex justify-end px-3 pb-2 empty:hidden"><PasarPedido pedido={pedido} fecha={fecha} /></div>}
       {abierto && esAdmin && (
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] px-3 py-2">
           <SelectorRepartidor pedido={pedido} fecha={fecha} />
-          {!pedido.documento && <SelectorDocumento pedido={pedido} />}
+          {!pedido.documento && <SelectorDocumento pedido={pedido} fecha={fecha} />}
           <AvisoPedido key={pedido.notas ?? ''} pedido={pedido} fecha={fecha} />
         </div>
       )}
@@ -260,8 +265,16 @@ function PedidoNave({
 }
 
 /** «NADA» de la hoja: se prepara, pero no lleva factura. Solo para lo que no se cobra. */
-function SelectorDocumento({ pedido }: { pedido: NavePedido }) {
+function SelectorDocumento({ pedido, fecha }: { pedido: NavePedido; fecha: string }) {
   const marcar = useMarcarSinFactura()
+  const papel = useCambiarPapel(fecha)
+  async function elegir(v: string) {
+    if (v !== 'factura' && v !== 'albaran') return cambiar(v as MotivoSinFactura)
+    try {
+      if (v !== pedido.papel) await papel.mutateAsync({ pedidoId: pedido.id, papel: v })
+      if (pedido.sin_factura) await cambiar(null)
+    } catch (err) { toast({ variant: 'error', title: 'No se cambió', description: errorMessage(err) }) }
+  }
   async function cambiar(motivo: MotivoSinFactura | null) {
     // Ya pesado, quitar el motivo saca la factura o el albarán en ese momento.
     if (!motivo && pedido.guardado_at && !await confirm({ title: `¿Emitir el documento de ${pedido.cliente}?`, description: 'Ya está pesado: sale con su número y no se puede borrar.', confirmLabel: 'Emitir', cancelLabel: 'No' })) return
@@ -272,13 +285,13 @@ function SelectorDocumento({ pedido }: { pedido: NavePedido }) {
   }
   return (
     <select
-      value={pedido.sin_factura ?? ''}
-      disabled={marcar.isPending}
+      value={pedido.sin_factura ?? pedido.papel ?? ''}
+      disabled={marcar.isPending || papel.isPending}
       aria-label={`Documento de ${pedido.cliente}`}
-      onChange={(e) => void cambiar((e.target.value || null) as MotivoSinFactura | null)}
+      onChange={(e) => void elegir(e.target.value)}
       className="h-9 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]"
     >
-      <option value="">Con factura o albarán</option>
+      {pedido.papel ? (['factura', 'albaran'] as const).map((x) => <option key={x} value={x}>Saldrá {PAPEL[x].toLowerCase()}</option>) : <option value="">El papel va aparte</option>}
       {Object.entries(MOTIVOS_SIN_FACTURA).map(([k, l]) => <option key={k} value={k}>Sin factura: {l.toLowerCase()}</option>)}
     </select>
   )
@@ -298,6 +311,9 @@ function BotonImprimir({ ids, texto = 'Imprimir' }: { ids: string[]; texto?: str
   )
 }
 
+/** Sin número no hay papel: sale en cuanto se envía. */
+const SinEnviar = () => <span className="text-xs text-[var(--amber)]">El papel sale al volver la conexión</span>
+
 function PedidoCompletado({ pedido, onCorregir }: { pedido: NavePedido; onCorregir?: () => void }) {
   return (
     <div className="space-y-2 border-t border-[var(--line)] px-3 py-2">
@@ -315,7 +331,7 @@ function PedidoCompletado({ pedido, onCorregir }: { pedido: NavePedido; onCorreg
             Corregir
           </button>
         ) : <span className="mr-auto inline-flex items-center gap-1.5 text-xs text-[var(--ink-mute)]"><Lock className="h-3.5 w-3.5 shrink-0" /> Reparto cerrado. Lo corrige administración.</span>}
-        {completo(pedido) && <BotonImprimir key={pedido.veces} ids={[pedido.id]} />}
+        {completo(pedido) && (pedido.pendiente ? <SinEnviar /> : <BotonImprimir key={pedido.veces} ids={[pedido.id]} />)}
       </div>
     </div>
   )
@@ -329,9 +345,12 @@ function CambiarProducto({ onElegir }: { onElegir: (nombre: string) => void }) {
 
 function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedido: NavePedido; fecha: string; esAdmin: boolean; onHecho: () => void; onCancelar?: () => void }) {
   const guardar = useGuardarNave(fecha)
+  const usuario = useAuth().profile?.id ?? ''
+  // Lo que no entró al enviarse vuelve a salir escrito, para revisarlo.
+  const [noEntro] = useState(() => (pedido.pendiente?.fallo ? pedido.pendiente.lineas : []))
   // Lo tecleado se guarda en el móvil: cerrar la app o quedarse sin cobertura no obliga a pesar otra vez.
   const clave = `nave:${pedido.id}`
-  const [valores, setValores] = useState<Record<string, string>>(() => leerPesos(clave, pedido.veces))
+  const [valores, setValores] = useState<Record<string, string>>(() => ({ ...Object.fromEntries(noEntro.map((l) => [l.id, String(l.cantidad).replace('.', ',')])), ...leerPesos(clave, pedido.veces) }))
   const apuntar = (id: string, v: string) => setValores((x) => {
     const nuevos = { ...x, [id]: v }
     guardarPesos(clave, pedido.veces, nuevos)
@@ -339,6 +358,7 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
   })
   const [precios, setPrecios] = useState<Record<string, string>>(() => ({
     ...Object.fromEntries(pedido.lineas.flatMap((l) => (l.precio_manual !== null ? [[l.id, String(l.precio_manual).replace('.', ',')]] : []))),
+    ...Object.fromEntries(noEntro.flatMap((l) => (l.precio != null ? [[l.id, String(l.precio).replace('.', ',')]] : []))),
     ...leerPesos(`${clave}:precio`, pedido.veces),
   }))
   const ponerPrecio = (id: string, v: string) => {
@@ -427,6 +447,7 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
     }))
     try {
       const albaran = await guardar.mutateAsync({ pedidoId: pedido.id, lineas, veces: pedido.veces })
+      if (pedido.pendiente) quitarPendiente(pedido.pendiente)
       olvidar()
       setValores({})
       const sinPrecio = albaran.lineas.filter((l) => l.sin_precio && l.cantidad !== 0).length
@@ -437,8 +458,14 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
       else toast({ variant: 'success', title: `${pedido.cliente}: ${euros(albaran.total)}`, description: albaran.numero ?? undefined })
       onHecho()
     } catch (e) {
-      const sinRed = !navigator.onLine || /fetch|network|load failed/i.test(errorMessage(e) ?? '')
-      toast({ variant: 'error', title: sinRed ? 'Sin cobertura: el peso sigue apuntado' : 'Revisa el pedido', description: sinRed ? 'Pulsa «Confirmar» otra vez cuando haya señal.' : errorMessage(e) })
+      if (!esDeRed(e)) {
+        toast({ variant: 'error', title: 'Revisa el pedido', description: errorMessage(e) })
+      } else if (encolar({ tipo: 'peso', id: `peso:${pedido.id}`, usuario, cuando: new Date().toISOString(), fallo: null, fecha, pedidoId: pedido.id, nombre: pedido.cliente, veces: pedido.veces, lineas })) {
+        olvidar()
+        setValores({})
+        toast({ variant: 'success', title: 'Guardado en el móvil', description: 'Se envía solo al volver la conexión. El papel sale entonces.' })
+        onHecho()
+      } else toast({ variant: 'error', title: 'Sin cobertura: el peso sigue apuntado', description: 'Pulsa «Confirmar» otra vez cuando haya señal.' })
     }
   }
 

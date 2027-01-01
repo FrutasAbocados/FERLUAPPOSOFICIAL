@@ -5,9 +5,10 @@ import { Loader2, Search, Trash2, X } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
+import { errorMessage } from '@/shared/lib/errors'
 import { toast } from '@/shared/lib/toast'
 import { confirm } from '@/shared/lib/confirm'
-import { useCobrar, useClientes, useMovimientos, useDeleteMovimiento } from '../lib/queries'
+import { useCobrarVarias, useClientes, useMovimientos, useDeleteMovimiento } from '../lib/queries'
 import { eur, estadoMovimiento, importePendiente, isoDate } from '../lib/utils'
 import { METODOS_COBRO } from '../lib/constants'
 import type { Estado, MetodoCobro, Movimiento } from '../lib/types'
@@ -58,7 +59,7 @@ export function ListadoFacturas({ onCobrar, onVerCliente }: Props) {
   const movs = useMovimientos()
   const clientes = useClientes()
   const del = useDeleteMovimiento()
-  const cobrar = useCobrar()
+  const cobrarVarias = useCobrarVarias()
 
   const eliminar = async (m: Movimiento, nombreCliente: string) => {
     const tipo = m.tipo === 'Pizarra' ? 'pizarra' : 'factura'
@@ -216,21 +217,12 @@ export function ListadoFacturas({ onCobrar, onVerCliente }: Props) {
   const cobrarMulti = async () => {
     setMultiLoading(true)
     try {
-      for (const m of cobrablesSeleccionadas) {
-        const pend = importePendiente(m)
-        await cobrar.mutateAsync({
-          id: m.id,
-          fecha_cobro: multiDate,
-          importe_cobrado: Number(m.importe_cobrado ?? 0) + pend,
-          metodo_cobro: multiMetodo,
-          importe_total: Number(m.importe),
-        })
-      }
+      await cobrarVarias.mutateAsync({ ids: cobrablesSeleccionadas.map((m) => m.id), fecha: multiDate, metodo: multiMetodo, total: totalMultiPend })
       setSelected(new Set())
       setMultiOpen(false)
       toast({ title: `${cobrablesSeleccionadas.length} facturas cobradas`, variant: 'success' })
     } catch (e) {
-      toast({ title: 'Error al cobrar', description: e instanceof Error ? e.message : '', variant: 'error' })
+      toast({ title: 'No se ha cobrado ninguna', description: errorMessage(e), variant: 'error' })
     } finally {
       setMultiLoading(false)
     }

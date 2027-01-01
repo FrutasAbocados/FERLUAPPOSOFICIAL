@@ -207,6 +207,8 @@ export type WhatsappFila = {
   estado: WhatsappFilaEstado
   confianza: number | null
   source_message_ids: string[]
+  /** Mensajes que ya van en el pedido; null si aún no se ha pasado. */
+  mensajes_pasados: string[] | null
   modelo: string | null
   error: string | null
   generated_at: string | null
@@ -272,7 +274,7 @@ export function useWhatsappFilas(fecha: string) {
         .from('pedidos_wa_whatsapp_filas')
         .select(`
           id, fecha, cliente_id, pedido_id, pedido, faltas, estado, confianza,
-          source_message_ids, modelo, error, generated_at, created_at, updated_at,
+          source_message_ids, mensajes_pasados, modelo, error, generated_at, created_at, updated_at,
           cliente:cliente_id (
             id, nombre, nombre_normalizado, holded_contact_id, holded_doc_type,
             repartidor, horario, tipo_factura, salida,
@@ -799,6 +801,7 @@ type CrearPedidoInput = {
   lineas: LineaParseada[]
   /** Fila de WhatsApp de la que sale: si ya pasó, devuelve el mismo pedido en vez de otro. */
   fila?: string
+  mensajes?: string[]
 }
 
 export function useCrearPedido() {
@@ -815,6 +818,7 @@ export function useCrearPedido() {
           texto_original: input.texto_original,
           notas_admin:    input.notas_admin,
           faltas:         input.faltas,
+          mensajes:       input.mensajes ?? [],
           estado:         input.estado ?? (propia ? 'confirmado' : 'pendiente'),
         },
         p_lineas: input.lineas,
@@ -827,6 +831,23 @@ export function useCrearPedido() {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
       if (vars.fila) qc.invalidateQueries({ queryKey: KEYS.whatsappFilas(vars.fecha) })
     },
+  })
+}
+
+/** Lo que llega con el pedido ya pasado: se añade, o va en otro si ya está confirmado. Sin líneas, solo se da por visto. */
+export function useWhatsappTarde(fecha: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { fila: string; texto: string; lineas: LineaParseada[]; mensajes: string[] }): Promise<{ nuevo?: boolean }> => {
+      const { data, error } = await supabase.rpc('pedidos_wa_whatsapp_tarde', { p_fila: input.fila, p_texto: input.texto, p_lineas: input.lineas, p_mensajes: input.mensajes })
+      if (error) throw error
+      return data as { nuevo?: boolean }
+    },
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(fecha) }),
+      qc.invalidateQueries({ queryKey: KEYS.whatsappFilas(fecha) }),
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }),
+    ]),
   })
 }
 

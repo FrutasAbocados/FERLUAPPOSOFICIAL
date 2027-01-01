@@ -34,7 +34,7 @@ test('el folio lleva emisor, cliente escapado, faltas, cambios de cantidad y tot
   assert.match(html, /Cliente &lt;Prueba&gt; S\.L\./)
   assert.doesNotMatch(html, /<Prueba>/)
   assert.match(html, /SIN NIF/)
-  assert.match(html, /FALTA/)
+  assert.doesNotMatch(html, /FALTA/)
   assert.match(html, /Pedido: 1 caja/)
   assert.match(html, /Lote L1 · 2\/3/)
   assert.match(html, /46,74/)

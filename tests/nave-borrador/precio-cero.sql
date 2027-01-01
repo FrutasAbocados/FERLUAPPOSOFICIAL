@@ -32,7 +32,7 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  r:=pedidos_wa_nave_guardar(v,pg_temp.l9(v,'[10]','[0]'),0);
  assert r->>'numero' is null and r->>'emision_pendiente' like '%nada que cobrar%', r::text;
  -- Cómo se cobra.
- assert (select bool_and(pedidos_wa_nave_medida(p,u)=m) from (values ('ZANAHORIA BOLSA','bolsa','kg'),('ZANAHORIA BOLSA','manojo','ud'),('CAJITA ZANAHORIA BABY','caja','ud'),('SETA CULTIVO','caja','kg'),('SETA CULTIVO','unidad','ud'),
+ assert (select bool_and(pedidos_wa_nave_medida(p,u)=m) from (values ('ZANAHORIA BOLSA','bolsa','kg'),('ZANAHORIA BOLSA','manojo','ud'),('CEBOLLA FRESCA KG','manojo','ud'),('CEBOLLA FRESCA KG','unidad','kg'),('CAJITA ZANAHORIA BABY','caja','ud'),('SETA CULTIVO','caja','kg'),('SETA CULTIVO','unidad','ud'),
    ('PIMIENTO PADRÓN PIMINI BOLSA','caja','kg'),('PIMIENTO PADRÓN PIMINI BOLSA','bolsa','ud'),('Pim padron','caja','kg'),('Torcal','saco','kg'),('Carbon','saco','ud'),('LECHUGA ICEBERG PIEZA','caja','ud')) t(p,u,m)),
    (select string_agg(p||' '||u||' '||pedidos_wa_nave_medida(p,u),', ') from (values ('ZANAHORIA BOLSA','bolsa'),('SETA CULTIVO','caja'),('PIMIENTO PADRÓN PIMINI BOLSA','caja'),('LECHUGA ICEBERG PIEZA','caja'),('CAJITA ZANAHORIA BABY','caja')) t(p,u));
  raise notice 'precio cero ok';
