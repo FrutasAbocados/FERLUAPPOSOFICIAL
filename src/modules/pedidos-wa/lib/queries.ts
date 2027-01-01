@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FunctionsFetchError } from '@supabase/supabase-js'
 import { supabase } from '@/shared/lib/supabase'
 import { useEmisionPropiaActiva } from './nave'
+import { clearDiccionarioCache, loadDiccionario } from './parser/diccionario'
 import type { FotoPreparada } from './imagen'
 import type {
   ClientePedido,
@@ -527,6 +528,8 @@ export function useReasignarPedido() {
       if (error) throw error
     },
     onSuccess: (_d, vars) => {
+      clearDiccionarioCache() // si ha cambiado el producto, la app puede haber aprendido
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'diccionario'] })
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
       qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
       qc.invalidateQueries({ queryKey: KEYS.holdedLogs(vars.fecha) })
@@ -2130,6 +2133,48 @@ export function useDeleteCompraAlias() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['pedidos_wa', 'compras_sin_mapear'] })
       qc.invalidateQueries({ queryKey: ['pedidos_wa', 'compras_alias'] })
+    },
+  })
+}
+
+/** Las palabras que la app sabe leer, con lo aprendido de las correcciones. */
+export function useDiccionario() {
+  return useQuery({
+    queryKey: ['pedidos-wa', 'diccionario'] as const,
+    queryFn: async () => (await loadDiccionario()).dict,
+    staleTime: 60_000,
+  })
+}
+
+export type Aprendida = { id: string; abreviatura: string; producto_normalizado: string; aprendida_antes: string | null; aprendida_quien: string | null; aprendida_at: string | null }
+
+export function useAprendidas() {
+  return useQuery({
+    queryKey: ['pedidos-wa', 'aprendidas'] as const,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('pedidos_wa_abreviaturas')
+        .select('id, abreviatura, producto_normalizado, aprendida_antes, aprendida_quien, aprendida_at')
+        .eq('creada_por_user', true)
+        .order('aprendida_at', { ascending: false })
+      if (error) throw error
+      return (data ?? []) as Aprendida[]
+    },
+  })
+}
+
+export function useOlvidarAprendida() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data, error } = await supabase.from('pedidos_wa_abreviaturas').delete().eq('id', id).select('id')
+      if (error) throw error
+      if (!data?.length) throw new Error('Solo administración puede borrarlo')
+    },
+    onSuccess: () => {
+      clearDiccionarioCache()
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'aprendidas'] })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'diccionario'] })
     },
   })
 }

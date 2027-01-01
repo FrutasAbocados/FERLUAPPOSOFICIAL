@@ -8,8 +8,12 @@ import { guardarPedidoAMedias, pedidoAMedias } from '@/shared/lib/copia-movil'
 import { errorMessage } from '@/shared/lib/errors'
 import { cn, getBusinessDate } from '@/shared/lib/utils'
 import { parsearPedido } from '../lib/parser'
+import { parsearLineaConRegex } from '../lib/parser/core'
+import { palabrasSinEntender } from '../lib/parser/dudas'
+import { preprocesar } from '../lib/parser/preprocesar'
 import {
   useCrearPedido,
+  useDiccionario,
   useEliminarPedido,
   useTodosLosClientesPedidos,
   useUltimoPedidoCliente,
@@ -203,6 +207,18 @@ export function CapturaRapida() {
     inputRef.current?.focus()
   }
 
+  const dict = useDiccionario().data
+  // Lo mismo que se va a guardar, a la vista mientras se escribe.
+  const leidas = useMemo(() => {
+    if (!dict || !rawProductos.trim()) return []
+    return preprocesar(rawProductos).secciones.flatMap((s) => s.lineas).map((texto) => {
+      const r = parsearLineaConRegex(texto, dict)
+      return r.confianza === 'alta'
+        ? { texto, linea: r.linea, dudas: palabrasSinEntender(r.linea.productoRaw, r.linea.producto, dict) }
+        : { texto, linea: null, dudas: [] as string[] }
+    })
+  }, [dict, rawProductos])
+
   const limpiar = () => {
     setTexto('')
     inputRef.current?.focus()
@@ -234,14 +250,17 @@ export function CapturaRapida() {
         { id: r.pedido_id, cliente: clienteMatch.nombre, lineas: lineas.length, fecha, ts: Date.now() },
         ...g,
       ].slice(0, 20))
-      toast({ title: `${clienteMatch.nombre} · ${lineas.length} líneas`, variant: 'success' })
+      const dudas = dict ? lineas.filter((l) => l.metodo === 'regex' && palabrasSinEntender(l.productoRaw, l.producto, dict).length) : []
+      toast(dudas.length
+        ? { title: `${clienteMatch.nombre}: mira ${dudas.length === 1 ? 'un producto' : `${dudas.length} productos`} en «Del día»`, description: dudas.map((l) => `«${l.productoRaw}» ha entrado como ${l.producto}`).join(' · '), variant: 'default' }
+        : { title: `${clienteMatch.nombre} · ${lineas.length} líneas`, variant: 'success' })
       // Si mientras se guardaba ya escribías el siguiente, se queda.
       setTexto((t) => (t === texto ? '' : t))
       inputRef.current?.focus()
     } catch (e: unknown) {
       toast({ title: 'Error al guardar', description: errorMessage(e), variant: 'error' })
     }
-  }, [clienteMatch, crear, rawCliente, rawProductos, texto])
+  }, [clienteMatch, crear, dict, rawCliente, rawProductos, texto])
 
   // Atajos
   useEffect(() => {
@@ -414,16 +433,23 @@ export function CapturaRapida() {
           </div>
 
           <div className="ao-panel p-3">
-            <div className="label-caps mb-2">Lineas detectadas</div>
-            {rawProductos.trim() ? (
-              <div className="space-y-2">
-                {rawProductos.split('/').map((linea) => linea.trim()).filter(Boolean).slice(0, 6).map((linea, i) => (
-                  <div key={`${linea}-${i}`} className="rounded-[var(--radius)] border border-[var(--line)] bg-[rgba(255,255,255,.018)] px-3 py-2">
-                    <div className="mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-mute)]">linea {i + 1}</div>
-                    <div className="mt-1 text-sm text-[var(--ink)]">{linea}</div>
-                  </div>
+            <div className="label-caps mb-2">Así va a entrar</div>
+            {leidas.length ? (
+              <ul className="max-h-[420px] space-y-1 overflow-y-auto">
+                {leidas.map((l, i) => (
+                  <li key={`${l.texto}-${i}`} className={cn('rounded-[var(--radius)] border px-3 py-1.5 text-sm', l.dudas.length ? 'border-[var(--amber)]' : 'border-[var(--line)]')}>
+                    {l.linea ? (
+                      <>
+                        <span className="tabular-nums text-[var(--ink-dim)]">{String(l.linea.cantidad).replace('.', ',')} {UNIDAD_LABEL[l.linea.unidad]}</span>{' '}
+                        <span className="text-[var(--ink)]">{l.linea.producto}</span>
+                        {l.dudas.length > 0 && <p className="text-xs font-semibold text-[var(--amber)]">No entiendo «{l.dudas.join(' ')}»</p>}
+                      </>
+                    ) : (
+                      <span className="text-[var(--ink-dim)]">{l.texto} <span className="text-xs text-[var(--ink-mute)]">· se lee al guardar</span></span>
+                    )}
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
               <div className="text-sm text-[var(--ink-mute)]">Escribe productos separados por / o por lineas.</div>
             )}
