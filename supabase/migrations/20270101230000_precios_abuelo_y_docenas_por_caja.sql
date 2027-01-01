@@ -1,6 +1,13 @@
 -- El Abuelo cobra su último precio (sus facturas se meten a mano, sin ficha de producto), la caja de huevos M o L
 -- son 30 docenas y la bolsa de zanahoria 5 kg (Luis, 1-ene-2027).
 
+-- Qué contacto de Manager lleva sus ventas a mano. Va en la ficha de ese cliente, no en su forma de facturar.
+alter table public.pedidos_wa_clientes add column if not exists contacto_ventas_a_mano text;
+do $c$ begin
+  if (select count(*) from public.pedidos_wa_clientes where tipo_factura = 'DRIVE') > 1 then raise exception 'hay más de un cliente DRIVE: di cuál es'; end if;
+  update public.pedidos_wa_clientes set contacto_ventas_a_mano = 'abuelo' where tipo_factura = 'DRIVE';
+end $c$;
+
 -- «Docena Huevos M» y «HUEVOS M DOCENA» son lo mismo: cuentan las palabras, no el orden, las tildes ni la medida.
 create or replace function public.pedidos_wa_clave_producto(p text) returns text
 language sql immutable strict set search_path to 'public' as $$
@@ -34,7 +41,7 @@ begin
     or (length(d) - length(replace(d, E'limit 1)\n      ) v\n      order by v.fecha desc,', ''))) / length(E'limit 1)\n      ) v\n      order by v.fecha desc,') <> 1 then
     raise exception 'no encaja el parche del precio';
   end if;
-  d := replace(d, 'select c.holded_contact_id, p.fecha as fecha_pedido', 'select c.holded_contact_id, c.tipo_factura = ''DRIVE'' as es_abuelo, p.fecha as fecha_pedido');
+  d := replace(d, 'select c.holded_contact_id, p.fecha as fecha_pedido', 'select c.holded_contact_id, c.contacto_ventas_a_mano, p.fecha as fecha_pedido');
   d := replace(d, E'limit 1)\n      ) v\n      order by v.fecha desc,', E'limit 1)
         union all
         -- El Abuelo: sus facturas se escriben a mano, sin ficha de producto.
@@ -42,7 +49,7 @@ begin
                 ml.factura_id, ml.id
          from public.manager_lineas ml
          join public.manager_facturas mf on mf.id = ml.factura_id
-         where cli.es_abuelo and ml.contact_id = ''abuelo'' and ml.tipo = ''VENTA''
+         where ml.contact_id = cli.contacto_ventas_a_mano and ml.tipo = ''VENTA''
            and ml.price > 0 and coalesce(ml.units, 1) > 0
            and public.pedidos_wa_clave_producto(ml.nombre) in
              (public.pedidos_wa_clave_producto(pr.nombre_holded), public.pedidos_wa_clave_producto(pr.prod_lower))
@@ -57,7 +64,7 @@ begin
   d := pg_get_functiondef('public.pedidos_wa_albaran_valorado_interno(uuid,jsonb,boolean)'::regprocedure);
   if position('  if p_lote then v_res := v_res ||' in d) = 0 then raise exception 'no encaja el parche del albarán'; end if;
   d := replace(d, '  if p_lote then v_res := v_res ||', '  if exists (select 1 from public.pedidos_wa p join public.pedidos_wa_clientes c on c.id = p.cliente_id
-             where p.id = p_pedido_id and c.tipo_factura = ''DRIVE'') then
+             where p.id = p_pedido_id and c.contacto_ventas_a_mano is not null) then
     v_res := v_res || ''{"sin_membrete": true}'';
   end if;
   if p_lote then v_res := v_res ||');

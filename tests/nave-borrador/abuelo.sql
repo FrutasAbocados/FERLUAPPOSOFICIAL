@@ -18,6 +18,8 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  r:=pedidos_wa_albaran_valorado_interno(v,null,false);
  assert not r ? 'sin_membrete' and (r->'lineas'->0->>'precio')::numeric<>2.99, 'los demás clientes no ven sus precios: '||r::text;
  update pedidos_wa_clientes set tipo_factura='DRIVE' where id=c;
+ assert not pedidos_wa_albaran_valorado_interno(v,null,false) ? 'sin_membrete', 'facturar aparte no basta';
+ update pedidos_wa_clientes set contacto_ventas_a_mano='abuelo' where id=c;
  r:=pedidos_wa_albaran_valorado_interno(v,(select jsonb_agg(jsonb_build_object('id',id,'cantidad',30)) from pedidos_wa_lineas where pedido_id=v),false); l:=r->'lineas'->0;
  assert (l->>'precio')::numeric=2.99 and (r->>'base')::numeric=89.70 and (r->>'cuota')::numeric=3.59 and (r->>'total')::numeric=93.29 and (r->>'sin_membrete')::boolean, r::text;
 end $$;
