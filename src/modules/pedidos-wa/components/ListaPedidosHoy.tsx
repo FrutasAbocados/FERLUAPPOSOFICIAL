@@ -736,7 +736,7 @@ function CampoTextoEditable({
         type="button"
         onClick={() => guardar(null)}
         disabled={pending}
-        className="shrink-0 rounded p-0.5 opacity-0 transition-opacity hover:bg-[rgba(255,255,255,.06)] group-hover/cte:opacity-100 disabled:opacity-50"
+        className="shrink-0 rounded p-0.5 pointer-coarse:p-2.5 [@media(hover:hover)]:opacity-0 transition-opacity hover:bg-[rgba(255,255,255,.06)] group-hover/cte:opacity-100 disabled:opacity-50"
         title={`Borrar ${label.toLowerCase()}`}
       >
         <X className="h-3 w-3" />
@@ -866,7 +866,7 @@ function LineaRow({ linea, fecha }: { linea: LineaPedidoDB; fecha: string }) {
         type="button"
         onClick={onEliminar}
         disabled={eliminar.isPending}
-        className="rounded p-0.5 text-[var(--ink-mute)] opacity-0 transition-opacity hover:bg-[oklch(30%_.12_25_/_0.18)] hover:text-[var(--coral)] disabled:opacity-50 group-hover/lin:opacity-100"
+        className="rounded p-0.5 pointer-coarse:p-2.5 text-[var(--ink-mute)] [@media(hover:hover)]:opacity-0 transition-opacity hover:bg-[oklch(30%_.12_25_/_0.18)] hover:text-[var(--coral)] disabled:opacity-50 group-hover/lin:opacity-100"
         title="Eliminar línea"
       >
         <Trash2 className="h-3.5 w-3.5" />

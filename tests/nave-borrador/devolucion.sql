@@ -78,6 +78,6 @@ do $$ declare r jsonb; begin
  assert pedidos_wa_nave_medida('PATATA N3 CLASIFICADA','saco')='kg' and pedidos_wa_nave_sugerida('PATATA N3 CLASIFICADA','saco',2)=50, 'saco de 25';
  assert pedidos_wa_nave_medida('PATATA VITACRESS','unidad')='kg' and pedidos_wa_nave_sugerida('Vitacress','unidad',2) is null, 'vitacress al peso';
  assert pedidos_wa_nave_medida('CESTA FRUTA 6,5 KG','unidad')='ud' and pedidos_wa_nave_medida('Lima','unidad')='kg' and pedidos_wa_nave_medida('Carbon','saco')='ud' and pedidos_wa_nave_medida('Raro suelto','caja')='kg' and pedidos_wa_nave_medida('Nuevo','kg')='kg' and pedidos_wa_nave_medida('Nuevo','caja')='ud' and pedidos_wa_nave_medida('HUEVOS M DOCENA','carton')='doc';
- assert not has_function_privilege('anon','pedidos_wa_nave_linea(uuid,text)','execute') and not has_function_privilege('authenticated','pedidos_wa_nave_medida(text,text)','execute');
+ assert not has_function_privilege('anon','pedidos_wa_nave_linea(uuid,text,text)','execute') and not has_function_privilege('authenticated','pedidos_wa_nave_medida(text,text)','execute');
  raise notice 'devolucion ok';
 end $$;

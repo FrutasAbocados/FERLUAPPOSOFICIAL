@@ -15,6 +15,7 @@ import { errorMessage } from '@/shared/lib/errors'
 import { euros } from '@/shared/lib/format'
 import { toast } from '@/shared/lib/toast'
 import { pesoRaro } from '../lib/pesoRaro'
+import { UNIDAD_LABEL } from '../lib/types'
 import { cambiarSigno, leerCantidad, leerServido, medidaLinea, teclear } from '../lib/servido'
 import { useImprimir } from '../lib/exportacion/useImprimir'
 import {
@@ -400,6 +401,13 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
       onError: (e) => toast({ variant: 'error', title: 'No se cambió', description: errorMessage(e) }),
     })
   }
+  /** Mismo producto contado de otra forma. Lo ya pesado no se arrastra: 3 kg no son 3 manojos. */
+  function cambiarUnidad(l: NaveLinea, unidad: string) {
+    cambiarLinea.mutate({ lineaId: l.id, producto: l.producto, unidad }, {
+      onSuccess: () => setCambiando(null),
+      onError: (e) => toast({ variant: 'error', title: 'No se cambió', description: errorMessage(e) }),
+    })
+  }
   async function quitar(l: NaveLinea) {
     if (!await confirm({ title: `¿Quitar ${l.producto}?`, description: pedido.documento ? `Desaparece del pedido y ${pedido.documento} se rehace sin él.` : 'Desaparece del pedido.', confirmLabel: 'Quitar', cancelLabel: 'No' })) return
     cambiarLinea.mutate({ lineaId: l.id, producto: null }, { onSuccess: () => setCambiando(null), onError: (e) => toast({ variant: 'error', title: 'No se quitó', description: errorMessage(e) }) })
@@ -570,6 +578,13 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
                   </button>
                   <button type="button" onClick={() => setCambiando(null)} aria-label="Cerrar" className="grid h-11 w-9 place-items-center text-[var(--ink-mute)]"><X className="h-4 w-4" /></button>
                 </div>
+                <label className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
+                  Se cuenta por
+                  <select value={l.unidad} disabled={cambiarLinea.isPending} onChange={(e) => cambiarUnidad(l, e.target.value)}
+                    className="h-11 min-w-0 flex-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-base font-normal text-[var(--ink)] disabled:opacity-50">
+                    {Object.entries(UNIDAD_LABEL).map(([u, nombre]) => <option key={u} value={u}>{nombre}</option>)}
+                  </select>
+                </label>
                 <p className="text-xs font-semibold text-[var(--ink)]">Cambiar por otro producto</p>
                 {cambiarLinea.isPending ? <p className="flex h-11 items-center gap-2 text-sm text-[var(--ink-dim)]"><Loader2 className="h-4 w-4 animate-spin" /> Cambiando</p> : <CambiarProducto onElegir={(nombre) => cambiar(l, nombre)} />}
               </div>

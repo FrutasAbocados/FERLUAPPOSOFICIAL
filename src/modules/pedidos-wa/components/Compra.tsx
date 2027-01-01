@@ -991,7 +991,7 @@ function FactorRow({
           <button
             type="button"
             onClick={onDelete}
-            className="rounded p-1 text-[var(--color-ink-3)] opacity-0 transition-opacity hover:bg-[oklch(30%_.12_25_/_0.18)] hover:text-[var(--coral)] group-hover/row:opacity-100"
+            className="rounded p-1 pointer-coarse:p-2.5 text-[var(--color-ink-3)] [@media(hover:hover)]:opacity-0 transition-opacity hover:bg-[oklch(30%_.12_25_/_0.18)] hover:text-[var(--coral)] group-hover/row:opacity-100"
             title="Eliminar"
           >
             <Trash2 className="h-3 w-3" />
