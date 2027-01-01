@@ -4,6 +4,7 @@ import { format } from 'date-fns'
 import { Button } from '@/shared/components/ui/button'
 import { confirm } from '@/shared/lib/confirm'
 import { toast } from '@/shared/lib/toast'
+import { guardarPedidoAMedias, pedidoAMedias } from '@/shared/lib/copia-movil'
 import { errorMessage } from '@/shared/lib/errors'
 import { cn, getBusinessDate } from '@/shared/lib/utils'
 import { parsearPedido } from '../lib/parser'
@@ -158,7 +159,8 @@ function useSpeech(onFinal: (text: string) => void): SpeechHook {
 type Guardado = { id: string; cliente: string; lineas: number; fecha: string; ts: number }
 
 export function CapturaRapida() {
-  const [texto, setTexto] = useState('')
+  const [texto, setTexto] = useState(pedidoAMedias)
+  useEffect(() => guardarPedidoAMedias(texto), [texto])
   const [guardados, setGuardados] = useState<Guardado[]>([])
   const [showClienteNew, setShowClienteNew] = useState<string | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
