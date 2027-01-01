@@ -71,7 +71,7 @@ Detalle en `~/.claude/projects/-Users-luis/memory/cron_jobs_ferlu.md`.
    - En policies, envolver siempre los helpers: `(select public.is_admin())`, no `is_admin()`. Sin envolver se evalúan por fila (puede_ver_manager → is_admin → current_role) y el Dashboard llegó a dar timeout (auditoría 2026-09-23).
    - `create or replace view` pierde `security_invoker`: volver a fijarlo en la misma migración.
 4. **Trigger updated_at**: función `<modulo>_touch_updated()` + trigger `<modulo>_touch BEFORE UPDATE`.
-5. **Migraciones**: nombres `YYYYMMDDhhmmss_descripcion.sql` (UTC). Aplicar vía MCP `mcp__supabase-ferlu__apply_migration`.
+5. **Migraciones**: nombres `YYYYMMDDhhmmss_descripcion.sql` (UTC). La base está en la organización LumoTech desde el 1-ene-2027: aplicar con la CLI de Supabase y la sesión de LumoTech (`supabase db query --linked --project-ref ucjkyjhvvdofyaizzdbk -f …`) y registrar la versión en `supabase_migrations.schema_migrations`.
 6. **Antes de DROP** tabla/RPC: regla `feedback_audit_verify_drops.md` — `grep -rn` en src/ + supabase/ + verificar filas + `perform` interno. Incidente 2026-05-05 con `manager_costes_manuales`.
 7. **Quirks Postgres**: `count(*) filter` con LEFT JOIN miente · OUT params plpgsql chocan con columnas (alias todas) · Modal anidado en componente que retorna null se desmonta al invalidar query. Regla: `feedback_postgres_plpgsql_quirks.md`.
 
@@ -99,7 +99,7 @@ Detalle en `~/.claude/projects/-Users-luis/memory/cron_jobs_ferlu.md`.
 - **Bundle Vite >2MB** rompe `vite-plugin-pwa` build. Vercel sirve deploy anterior **sin notificación**. Fix `125b062` subió límite a 5 MiB en `vite.config.ts`. Recharts es el principal culpable si vuelve a crecer.
 
 ## MCPs disponibles
-- `mcp__supabase-ferlu__*` — proyecto Ferlu. `apply_migration` para DDL, `execute_sql` para queries.
+- `mcp__supabase-ferlu__*` — **no entra desde el 1-ene-2027** (token de la cuenta antigua). Usar la CLI, ver «Migraciones».
 - `mcp__github__*` — PRs/issues/branches.
 - `mcp__playwright__*` — auditorías móviles y E2E manuales.
 - `mcp__telegram__*` — bot personal de Luis (NO mensajes para empleados desde aquí).
