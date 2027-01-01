@@ -427,7 +427,7 @@ export function useCashStatsSemanas(from: string, to: string) {
   })
 }
 
-// ── Reemplazar todas las líneas de una jornada (delete + insert) ────────
+// ── Reemplazar todas las líneas de una jornada ────────
 export function useGuardarLineas() {
   const qc = useQueryClient()
   return useMutation({
@@ -438,32 +438,9 @@ export function useGuardarLineas() {
       jornadaId: string
       lineas: LineaInput[]
     }): Promise<void> => {
-      const { error: errDel } = await supabase
-        .from('repartos_jornada_lineas')
-        .delete()
-        .eq('jornada_id', jornadaId)
-      if (errDel) throw errDel
-      if (lineas.length > 0) {
-        const conFacturas = lineas.some((l) => l.facturas_cobradas?.length)
-        const rows = lineas.map((l, i) => ({
-          jornada_id: jornadaId,
-          contact_id: l.contact_id,
-          contact_nombre: l.contact_nombre,
-          importe: l.importe,
-          forma_pago: l.forma_pago,
-          orden: i,
-          cobro_anterior: l.cobro_anterior,
-          incidencia_texto: l.incidencia_texto?.trim() || null,
-          ...(conFacturas ? { facturas_cobradas: l.cobro_anterior && l.facturas_cobradas?.length ? l.facturas_cobradas : null } : {}),
-        }))
-        const { error: errIns } = await supabase.from('repartos_jornada_lineas').insert(rows)
-        if (errIns) throw errIns
-      }
-      // Crea, actualiza o retira las incidencias que salen de las líneas.
-      const { error: errInc } = await supabase.rpc('repartos_jornada_sync_incidencias', {
-        p_jornada_id: jornadaId,
-      })
-      if (errInc) throw errInc
+      // Todas o ninguna: si se corta la conexión, el cierre se queda como estaba.
+      const { error } = await supabase.rpc('repartos_jornada_lineas_guardar', { p_jornada_id: jornadaId, p_lineas: lineas })
+      if (error) throw error
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['repartos'] })

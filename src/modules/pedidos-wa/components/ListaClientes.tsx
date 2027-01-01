@@ -28,6 +28,7 @@ import {
   useToggleActivoCliente,
   useTodosLosClientesPedidos,
 } from '../lib/queries'
+import { useEmisionPropiaActiva } from '../lib/nave'
 import { ClienteModal } from './ClienteModal'
 
 const REPARTIDOR_ORDER: Repartidor[] = ['TORRES', 'GERMAN', 'RAUL', 'ALEX']
@@ -69,11 +70,17 @@ const PALETA: Record<Repartidor, {
   },
 }
 
+// Con la facturación de la app el reparto sale de los turnos de cada día: ningún cliente es de nadie.
+const SIN_REPARTO = {
+  text: 'text-[var(--ink-dim)]', bgSoft: 'bg-[var(--color-surface-2)]', ring: 'ring-[var(--color-border)]', border: 'border-[var(--color-border)]', accent: 'bg-[var(--mint)]',
+}
+
 type Filtro = 'todos' | Repartidor
 type Vista = 'cards' | 'lista'
 
 export function ListaClientes() {
   const { data, isLoading, error } = useTodosLosClientesPedidos()
+  const propia = useEmisionPropiaActiva().data === true
   const [q, setQ] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [editando, setEditando] = useState<ClientePedido | null>(null)
@@ -87,16 +94,16 @@ export function ListaClientes() {
     if (!data) return []
     const norm = q.trim().toLowerCase()
     return data.filter(c => {
-      if (filtro !== 'todos' && c.repartidor !== filtro) return false
+      if (!propia && filtro !== 'todos' && c.repartidor !== filtro) return false
       if (!mostrarInactivos && !c.activo) return false
       if (!norm) return true
       return (
         c.nombre.toLowerCase().includes(norm) ||
         c.nombre_normalizado.includes(norm) ||
-        c.repartidor.toLowerCase().includes(norm)
+        (!propia && c.repartidor.toLowerCase().includes(norm))
       )
     })
-  }, [data, q, filtro, mostrarInactivos])
+  }, [data, q, filtro, mostrarInactivos, propia])
 
   const counts = useMemo(() => {
     const map = new Map<Repartidor, number>()
@@ -188,7 +195,7 @@ export function ListaClientes() {
       </div>
 
       {/* KPIs por repartidor — chips clicables como filtro */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      {!propia && <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <KpiChip
           label="Todos"
           value={totalActivos}
@@ -206,7 +213,7 @@ export function ListaClientes() {
             onClick={() => setFiltro(r)}
           />
         ))}
-      </div>
+      </div>}
 
       {/* Búsqueda */}
       <div className="relative">
@@ -253,6 +260,7 @@ export function ListaClientes() {
               onEdit={() => { setEditando(c); setModalOpen(true) }}
               onToggle={() => onToggle(c)}
               toggling={toggle.isPending}
+              propia={propia}
             />
           ))}
         </ul>
@@ -265,6 +273,7 @@ export function ListaClientes() {
               onEdit={() => { setEditando(c); setModalOpen(true) }}
               onToggle={() => onToggle(c)}
               toggling={toggle.isPending}
+              propia={propia}
             />
           ))}
         </ul>
@@ -321,14 +330,15 @@ function inicialDe(nombre: string): string {
 }
 
 function ClienteCard({
-  cliente, onEdit, onToggle, toggling,
+  cliente, onEdit, onToggle, toggling, propia,
 }: {
   cliente: ClientePedido
   onEdit: () => void
   onToggle: () => void
   toggling: boolean
+  propia: boolean
 }) {
-  const p = PALETA[cliente.repartidor]
+  const p = propia ? SIN_REPARTO : PALETA[cliente.repartidor]
   return (
     <li
       className={cn(
@@ -355,12 +365,12 @@ function ClienteCard({
             {cliente.nombre}
           </h3>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[var(--color-ink-3)]">
-            <span className={cn('inline-flex items-center gap-0.5 font-medium', p.text)}>
+            {!propia && <span className={cn('inline-flex items-center gap-0.5 font-medium', p.text)}>
               <Truck className="h-3 w-3" />
               {REPARTIDOR_LABEL[cliente.repartidor]}
               {cliente.salida && ` · ${cliente.salida === 'PRIMERA' ? '1ª' : '2ª'}`}
-            </span>
-            {cliente.horario && (
+            </span>}
+            {!propia && cliente.horario && (
               <span className="inline-flex items-center gap-0.5">
                 <Clock className="h-3 w-3" />
                 <span className="tabular-nums">{cliente.horario}</span>
@@ -373,7 +383,7 @@ function ClienteCard({
           <button
             type="button"
             onClick={onEdit}
-            className="rounded-md p-1 text-[var(--color-ink-3)] opacity-0 transition-opacity hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)] group-hover:opacity-100"
+            className="rounded-md p-2 text-[var(--color-ink-3)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)]"
             title="Editar cliente"
             aria-label="Editar"
           >
@@ -384,7 +394,7 @@ function ClienteCard({
             onClick={onToggle}
             disabled={toggling}
             className={cn(
-              'rounded-md p-1 opacity-0 transition-opacity disabled:opacity-50 group-hover:opacity-100',
+              'rounded-md p-2 disabled:opacity-50',
               cliente.activo
                 ? 'text-[var(--color-ink-3)] hover:bg-[oklch(92%_.08_82_/_0.85)] hover:text-[oklch(39%_.11_72)] dark:hover:bg-[oklch(28%_.08_72_/_0.42)]'
                 : 'text-[var(--mint)] hover:bg-[var(--mint-glow)]',
@@ -432,14 +442,15 @@ function Badge({ color, children }: { color: string; children: React.ReactNode }
 }
 
 function ClienteRowCompacta({
-  cliente, onEdit, onToggle, toggling,
+  cliente, onEdit, onToggle, toggling, propia,
 }: {
   cliente: ClientePedido
   onEdit: () => void
   onToggle: () => void
   toggling: boolean
+  propia: boolean
 }) {
-  const p = PALETA[cliente.repartidor]
+  const p = propia ? SIN_REPARTO : PALETA[cliente.repartidor]
   return (
     <li className={cn(
       'flex items-center gap-3 bg-[var(--color-surface)] px-3 py-2 hover:bg-[var(--color-surface-2)]',
@@ -463,12 +474,12 @@ function ClienteRowCompacta({
           )}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[var(--color-ink-3)]">
-          <span className={cn('inline-flex items-center gap-0.5', p.text)}>
+          {!propia && <span className={cn('inline-flex items-center gap-0.5', p.text)}>
             <Truck className="h-3 w-3" />
             {REPARTIDOR_LABEL[cliente.repartidor]}
             {cliente.salida && ` · ${cliente.salida === 'PRIMERA' ? '1ª' : '2ª'}`}
-          </span>
-          {cliente.horario && (
+          </span>}
+          {!propia && cliente.horario && (
             <span className="inline-flex items-center gap-0.5 tabular-nums">
               <Clock className="h-3 w-3" /> {cliente.horario}
             </span>

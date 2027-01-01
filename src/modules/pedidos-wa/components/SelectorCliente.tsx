@@ -5,6 +5,7 @@ import { Input } from '@/shared/components/ui/input'
 import { cn } from '@/shared/lib/utils'
 import { useClientesPedidosWa } from '../lib/queries'
 import { REPARTIDOR_LABEL, type ClientePedido } from '../lib/types'
+import { useEmisionPropiaActiva } from '../lib/nave'
 import { ClienteModal } from './ClienteModal'
 
 type Props = {
@@ -14,6 +15,7 @@ type Props = {
 
 export function SelectorCliente({ value, onChange }: Props) {
   const { data: clientes, isLoading } = useClientesPedidosWa()
+  const propia = useEmisionPropiaActiva().data === true
   const [q, setQ] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
 
@@ -24,9 +26,9 @@ export function SelectorCliente({ value, onChange }: Props) {
     return clientes.filter(c =>
       c.nombre.toLowerCase().includes(norm) ||
       c.nombre_normalizado.includes(norm) ||
-      c.repartidor.toLowerCase().includes(norm),
+      (!propia && c.repartidor.toLowerCase().includes(norm)),
     )
-  }, [clientes, q])
+  }, [clientes, q, propia])
 
   return (
     <div className="space-y-2">
@@ -82,14 +84,14 @@ export function SelectorCliente({ value, onChange }: Props) {
             >
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{c.nombre}</div>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--color-ink-3)]">
+                {!propia && <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--color-ink-3)]">
                   <Truck className="h-3 w-3 shrink-0" />
                   <span className="truncate">
                     {REPARTIDOR_LABEL[c.repartidor]}
                     {c.horario && ` · ${c.horario}`}
                     {c.tipo_factura !== 'HOLDED' && ` · ${c.tipo_factura}`}
                   </span>
-                </div>
+                </div>}
               </div>
               {selected && <Check className="h-4 w-4 shrink-0 text-[var(--color-primary-2)]" />}
             </button>

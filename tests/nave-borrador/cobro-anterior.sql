@@ -31,5 +31,18 @@ do $$ declare j uuid; begin
  update repartos_jornada_lineas set importe=10 where jornada_id=j; assert pg_temp.pagadas()='V3:Transferencia', 'si no cuadra, siguen pendientes';
  update repartos_jornada_lineas set importe=(select 50+importe from cobros_movimientos where numero_factura='F2027-00002') where jornada_id=j; assert pg_temp.pagadas() like '%V2:Otro%';
  delete from repartos_jornada where id=j; assert pg_temp.pagadas()='V3:Transferencia', 'al borrar el cierre vuelven; lo cobrado a mano no se toca';
+ -- Cobro a medias: se ofrece lo que falta, se cobra eso y al deshacerlo no se pierde lo pagado.
+ update cobros_movimientos set importe_cobrado=40.49 where numero_factura='V1';
+ perform set_config('test.uid',(select user_id::text from empleados where nombre='Ana'),false);
+ assert (select importe from repartos_facturas_pendientes('h2') where numero='V1')=60, 'solo lo que falta';
+ assert pg_temp.falla(100.49,'efectivo','V1') like '%suman 60%';
+ j := pg_temp.guardar(60,'efectivo','V1');
+ perform set_config('test.uid','00000000-0000-0000-0000-00000000000a',false);
+ update repartos_jornada set revisado=true where id=j;
+ assert (select pagado and importe_cobrado=100.49 and cobrado_antes=40.49 from cobros_movimientos where numero_factura='V1');
+ assert (select importe from repartos_facturas_pendientes('h2',array['V1']) where numero='V1')=60, 'al reabrirlo sigue siendo lo que faltaba';
+ delete from repartos_jornada where id=j;
+ assert (select not pagado and importe_cobrado=40.49 and cobrado_antes is null from cobros_movimientos where numero_factura='V1'), 'lo pagado antes no se pierde';
+ assert facturacion_cobrado('V1')=40.49;
 end $$;
 select 'OK cobro de facturas anteriores' as resultado;

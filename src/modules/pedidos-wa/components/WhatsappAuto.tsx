@@ -49,7 +49,6 @@ export function WhatsappAuto() {
   const { data: clientes = [] } = useTodosLosClientesPedidos()
   const procesar = useProcesarWhatsappPendientes()
   const crearPedido = useCrearPedido()
-  const actualizarFila = useActualizarWhatsappFila()
   const [pasandoProcesados, setPasandoProcesados] = useState(false)
 
   const filasOrdenadas = useMemo(
@@ -118,7 +117,6 @@ export function WhatsappAuto() {
           fecha,
           row,
           crearPedido,
-          actualizar: actualizarFila,
         })
         ok += 1
       } catch (err) {
@@ -427,7 +425,6 @@ function WhatsappRow({ fecha, row }: { fecha: string; row: WhatsappFila }) {
         fecha,
         row,
         crearPedido,
-        actualizar,
       })
       toast({ title: `${row.cliente?.nombre ?? 'Pedido'} ya está en Hoy`, variant: 'success' })
     } catch (err) {
@@ -520,12 +517,10 @@ async function crearPedidoDesdeWhatsappFila({
   fecha,
   row,
   crearPedido,
-  actualizar,
 }: {
   fecha: string
   row: WhatsappFila
   crearPedido: ReturnType<typeof useCrearPedido>
-  actualizar: ReturnType<typeof useActualizarWhatsappFila>
 }) {
   const cliente = row.cliente
   if (!cliente) throw new Error('Sin cliente')
@@ -539,11 +534,7 @@ async function crearPedidoDesdeWhatsappFila({
     notas_admin: parsed.notasAdmin,
     faltas: row.faltas,
     lineas: parsed.lineas,
-  })
-  await actualizar.mutateAsync({
-    id: row.id,
-    fecha,
-    patch: { pedido_id: result.pedido_id, estado: 'listo' },
+    fila: row.id,
   })
   return result
 }

@@ -128,6 +128,18 @@ do $$ declare h date; j uuid; j2 uuid; r jsonb; ana uuid; begin
  insert into repartos_jornada_lineas(jornada_id,contact_id,contact_nombre,importe,forma_pago) values (j,'np2','x',33,'efectivo');
  assert (select numero_documento is null from repartos_jornada_lineas where jornada_id=j), 'ya la cobra otro cierre';
 
+ -- Dos iguales: la cobrada es la que se marcó, y la otra queda a deber. También si Caja lo vuelve a guardar.
+ perform pg_temp.doc('NP-20','np2',61,0); perform pg_temp.doc('NP-21','np2',61,0);
+ insert into repartos_jornada(fecha,empleado_id) values (h,ana) returning id into j;
+ for i in 1..2 loop
+  perform repartos_jornada_lineas_guardar(j,'[{"contact_id":"np2","contact_nombre":"x","importe":61,"forma_pago":"efectivo","numero_documento":"NP-21"},{"contact_id":"np2","contact_nombre":"x","importe":61,"forma_pago":"deuda","numero_documento":"NP-20"}]');
+  update repartos_jornada set revisado=true where id=j; perform repartos_jornada_volcar_deuda(j);
+  assert facturacion_cobrado('NP-21')=61 and facturacion_cobrado('NP-20')=0 and pg_temp.mov('NP-20')='61|f|np2 SL' and pg_temp.mov('NP-21') is null, pg_temp.mov('NP-20');
+ end loop;
+ -- Si una línea no vale, el cierre se queda como estaba.
+ assert pg_temp.err9(format('select repartos_jornada_lineas_guardar(%L,%L)',j,'[{"contact_id":"np2","importe":"mal"}]')) is not null and (select count(*) from repartos_jornada_lineas where jornada_id=j)=2;
+ delete from repartos_jornada where id=j;
+
  -- Una que falla no frena a las demás y se avisa.
  perform pg_temp.doc('NP-9','np1',3,1); perform pg_temp.doc('NP-10','np1',4,1);
  update manager_facturas set doc_number='roto' where doc_number='NP-9';

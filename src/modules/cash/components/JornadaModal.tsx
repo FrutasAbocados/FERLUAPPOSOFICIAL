@@ -140,7 +140,7 @@ function JornadaForm({
   const [lineas, setLineas] = useState<LineaUI[]>(() => [
     ...prehecho.filter((e) => e.pesado).map((e, i): LineaUI => ({
       _key: newKey(), contact_id: e.contact_id, contact_nombre: e.contact_nombre, importe: e.importe ?? 0,
-      forma_pago: 'efectivo', orden: i, cobro_anterior: false, _falta: true, _habitual: e.habitual,
+      forma_pago: 'efectivo', orden: i, cobro_anterior: false, numero_documento: e.numero_documento, _falta: true, _habitual: e.habitual,
     })),
     ...initialLineas.map((l) => ({
       _key: l.id,
@@ -152,6 +152,7 @@ function JornadaForm({
       cobro_anterior: l.cobro_anterior,
       incidencia_texto: l.incidencia_texto,
       facturas_cobradas: l.facturas_cobradas,
+      numero_documento: l.numero_documento,
     })),
   ])
   const sinElegir = lineas.filter((l) => l._falta)
@@ -330,6 +331,7 @@ function JornadaForm({
         cobro_anterior: l.cobro_anterior,
         incidencia_texto: l.incidencia_texto ?? null,
         facturas_cobradas: l.facturas_cobradas ?? null,
+        numero_documento: l.cobro_anterior ? null : l.numero_documento ?? null,
       })),
     })
     await guardarGastos.mutateAsync({ jornadaId: id, gastos: gastosPayload() })
@@ -757,7 +759,7 @@ function JornadaForm({
               )}
             </div>
           )}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {jornada ? (
               <Button
                 type="button"
@@ -771,8 +773,8 @@ function JornadaForm({
             ) : (
               <span />
             )}
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" onClick={onClose} disabled={guardando}>
+            <div className="flex flex-1 justify-end gap-2">
+              <Button type="button" variant="ghost" className="hidden sm:inline-flex" onClick={onClose} disabled={guardando}>
                 Cancelar
               </Button>
               <Button type="submit" disabled={guardando || !empleadoId}>
@@ -780,7 +782,7 @@ function JornadaForm({
                 Guardar
               </Button>
               {!jornada?.revisado && (
-                <Button type="button" onClick={onAprobar} disabled={guardando || revisar.isPending || !empleadoId} className="bg-[var(--mint)] text-white hover:opacity-90">
+                <Button type="button" onClick={onAprobar} disabled={guardando || revisar.isPending || !empleadoId} className="flex-1 bg-[var(--mint)] text-[#0a1310] hover:opacity-90 sm:flex-none">
                   {revisar.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-1 h-4 w-4" />}
                   Aprobar
                 </Button>

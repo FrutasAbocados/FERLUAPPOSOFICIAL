@@ -45,7 +45,7 @@ export function KpiTiles({ k, loading }: Props) {
     { label: 'COGS',            value: k ? eur(k.cogs)          : '—', sub: 'coste mercancía (sin IVA)',           tone: 'neutral' },
     { label: 'Margen real',     value: k ? eur(k.margen)        : '—', sub: 'ventas − COGS (sin IVA)',             tone: k && k.margen >= 0 ? 'positive' : 'negative', delta: k?.margen_delta_pct },
     { label: 'Margen %',        value: k ? pct(k.margen_pct)    : '—', sub: 'sobre subtotal',                      tone: k && (k.margen_pct ?? 0) >= 20 ? 'positive' : 'warning' },
-    { label: 'Pendiente cobro', value: k ? eur(k.pendiente_cobro) : '—', sub: 'albaranes mes',                     tone: 'warning' },
+    { label: 'En albaranes', value: k ? eur(k.pendiente_cobro) : '—', sub: 'aún sin factura',                   tone: 'warning' },
   ]
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">

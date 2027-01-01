@@ -797,6 +797,8 @@ type CrearPedidoInput = {
   faltas: string | null
   estado?: EstadoPedido
   lineas: LineaParseada[]
+  /** Fila de WhatsApp de la que sale: si ya pasó, devuelve el mismo pedido en vez de otro. */
+  fila?: string
 }
 
 export function useCrearPedido() {
@@ -805,43 +807,25 @@ export function useCrearPedido() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: CrearPedidoInput): Promise<{ pedido_id: string }> => {
-      const { data: pedRow, error: pedErr } = await supabase
-        .from('pedidos_wa')
-        .insert({
+      // Pedido y productos a la vez: o entra entero o no entra.
+      const { data, error } = await supabase.rpc('pedidos_wa_crear', {
+        p_pedido: {
           cliente_id:     input.cliente_id,
           fecha:          input.fecha,
           texto_original: input.texto_original,
           notas_admin:    input.notas_admin,
           faltas:         input.faltas,
           estado:         input.estado ?? (propia ? 'confirmado' : 'pendiente'),
-        })
-        .select('id')
-        .single()
-      if (pedErr || !pedRow) throw pedErr ?? new Error('No se pudo crear el pedido')
-
-      if (input.lineas.length > 0) {
-        const rows = input.lineas.map(l => ({
-          pedido_id:            pedRow.id,
-          orden:                l.orden,
-          cantidad:             l.cantidad,
-          unidad:               l.unidad,
-          producto_normalizado: l.producto,
-          producto_raw:         l.productoRaw,
-          subseccion:           l.subseccion,
-          notas:                l.notas,
-          es_gratis:            l.esGratis,
-          metodo:               l.metodo,
-        }))
-        const { error: linErr } = await supabase
-          .from('pedidos_wa_lineas')
-          .insert(rows)
-        if (linErr) throw linErr
-      }
-
-      return { pedido_id: pedRow.id as string }
+        },
+        p_lineas: input.lineas,
+        p_fila: input.fila ?? null,
+      })
+      if (error) throw error
+      return { pedido_id: data as string }
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      if (vars.fila) qc.invalidateQueries({ queryKey: KEYS.whatsappFilas(vars.fecha) })
     },
   })
 }

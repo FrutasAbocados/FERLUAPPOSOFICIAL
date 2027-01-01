@@ -394,7 +394,7 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
       toast({ variant: 'error', title: `Pon el precio de ${sinPoner.map((l) => l.producto).join(', ')}`, description: 'Si no lo sabes, pregunta a administración.' })
       return
     }
-    const malos = esAdmin ? [] : pedido.lineas.filter((l) => precioNuevo(l) !== null && leerCantidad(precioNuevo(l)!) === null)
+    const malos = pedido.lineas.filter((l) => !l.gratis && (precios[l.id] ?? '').trim() && leerCantidad(precios[l.id]) === null)
     if (malos.length) {
       toast({ variant: 'error', title: `Revisa el precio de ${malos.map((l) => l.producto).join(', ')}`, description: 'Escribe un número: 0 si no se cobra.' })
       return
@@ -416,7 +416,10 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
       if (v === l.servido) return precioRaro
       return [...precioRaro, ...(v < 0 ? [`${l.producto}: devolución de ${fmtCant(-v)} ${medida(l)}. Se le descuenta.`] : []), ...(pesoRaro(l, Math.abs(v)) ? [pesoRaro(l, Math.abs(v))!] : [])]
     })
-    if (raros.length && !await confirm({ title: '¿Seguro?', description: raros.join('\n'), confirmLabel: 'Sí, está bien', cancelLabel: 'Lo cambio' })) return
+    // El papel ya está cerrado: lo que cambie sale en otro documento con su número.
+    const corrige = pedido.documento && pedido.abierto === false && pedido.lineas.some((l) => precioNuevo(l) !== null || leerServido(valor(l)) !== l.servido)
+    if (corrige) raros.unshift(`${pedido.documento} ya está cerrado: saldrá otro documento con la corrección, y no se puede borrar.`)
+    if (raros.length && !await confirm({ title: corrige ? `¿Corregir ${pedido.documento}?` : '¿Seguro?', description: raros.join('\n'), confirmLabel: 'Sí, está bien', cancelLabel: 'Lo cambio' })) return
     const lineas: LineaServida[] = pedido.lineas.map((l) => ({
       id: l.id,
       cantidad: leerServido(valor(l))!,
