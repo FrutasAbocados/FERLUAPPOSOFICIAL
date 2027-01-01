@@ -81,7 +81,7 @@ export function ClienteModal({ cliente, onClose, onSaved, nombreInicial }: Props
       toast({ title: 'El nombre es obligatorio', variant: 'error' })
       return
     }
-    if ((form.repartidor === 'GERMAN' || form.repartidor === 'RAUL') && !form.salida) {
+    if (!propia && (form.repartidor === 'GERMAN' || form.repartidor === 'RAUL') && !form.salida) {
       toast({ title: 'En Alvaro Gómez/Raúl indica 1ª o 2ª salida', variant: 'error' })
       return
     }
@@ -148,7 +148,7 @@ export function ClienteModal({ cliente, onClose, onSaved, nombreInicial }: Props
             />
           </Field>
 
-          <div className="grid grid-cols-2 gap-3">
+          {!propia && <div className="grid grid-cols-2 gap-3">
             <Field label="Repartidor *">
               <Select
                 value={form.repartidor}
@@ -172,21 +172,21 @@ export function ClienteModal({ cliente, onClose, onSaved, nombreInicial }: Props
                 inputMode="numeric"
               />
             </Field>
-          </div>
+          </div>}
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Tipo factura">
+          <div className={propia ? '' : 'grid grid-cols-2 gap-3'}>
+            <Field label={propia ? '¿Lleva factura?' : 'Tipo factura'}>
               <Select
                 value={form.tipo_factura}
                 onChange={(v) => setForm(f => ({ ...f, tipo_factura: v as TipoFactura }))}
               >
                 {TIPOS_FACTURA.map(t => (
-                  <option key={t} value={t}>{t}</option>
+                  <option key={t} value={t}>{!propia ? t : t === 'HOLDED' ? 'Sí, la hace la app' : t === 'NINGUNA' ? 'No, sin factura' : t}</option>
                 ))}
               </Select>
             </Field>
 
-            <Field label="Salida">
+            {!propia && <Field label="Salida">
               <Select
                 value={form.salida ?? ''}
                 onChange={(v) => setForm(f => ({ ...f, salida: (v || null) as Salida }))}
@@ -196,7 +196,7 @@ export function ClienteModal({ cliente, onClose, onSaved, nombreInicial }: Props
                 <option value="PRIMERA">1ª salida</option>
                 <option value="SEGUNDA">2ª salida</option>
               </Select>
-            </Field>
+            </Field>}
           </div>
 
           {form.tipo_factura === 'HOLDED' && (
@@ -209,8 +209,8 @@ export function ClienteModal({ cliente, onClose, onSaved, nombreInicial }: Props
                 onChange={(v) => setForm(f => ({ ...f, holded_doc_type: (v || null) as TipoDocHolded | null }))}
               >
                 <option value="">— Sin decidir —</option>
-                <option value="invoice">Factura (invoice)</option>
-                <option value="waybill">Albarán (waybill)</option>
+                <option value="invoice">Factura</option>
+                <option value="waybill">Albarán, y factura a fin de mes</option>
               </Select>
             </Field>
           )}

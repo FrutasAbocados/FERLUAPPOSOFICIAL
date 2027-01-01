@@ -325,6 +325,7 @@ function CierreForm({
             orden: i,
             cobro_anterior: r.cobro_anterior,
             incidencia_texto: r.incidencia_texto.trim() || null,
+            numero_documento: r.cobro_anterior ? null : r._numero ?? null,
             ...(r.cobro_anterior && r.facturas_cobradas?.length ? { facturas_cobradas: r.facturas_cobradas } : {}),
           })),
         gastos: gastos
@@ -411,7 +412,7 @@ function CierreForm({
                         onClick={() => setRepartos((p) => p.map((x) => (x._key === r._key ? { ...x, forma_pago: fp } : x)))}
                         className={`px-2.5 py-1.5 text-xs font-medium capitalize transition ${
                           r.forma_pago === fp
-                            ? 'bg-[var(--color-primary)] text-white'
+                            ? 'bg-[var(--color-primary)] text-[#0a1310]'
                             : 'bg-[var(--color-surface)] text-[var(--color-ink-2)]'
                         }`}
                       >
@@ -490,7 +491,7 @@ function CierreForm({
                         onClick={() => setGastos((p) => p.map((x) => (x._key === g._key ? { ...x, tipo: t.tipo } : x)))}
                         className={`flex-1 px-2 py-1.5 text-xs font-medium transition ${
                           g.tipo === t.tipo
-                            ? 'bg-[var(--color-primary)] text-white'
+                            ? 'bg-[var(--color-primary)] text-[#0a1310]'
                             : 'bg-[var(--color-surface)] text-[var(--color-ink-2)]'
                         }`}
                       >

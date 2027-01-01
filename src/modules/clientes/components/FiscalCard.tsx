@@ -304,7 +304,7 @@ function FiscalCardInner({ cliente, canManage }: { cliente: ClienteFiscal; canMa
         </Field>
         <Field className="md:col-span-3" label="Modalidad habitual">
           <Select value={form.modalidad_habitual} disabled={disabled} onChange={(value) => update({ modalidad_habitual: value as ModalidadFiscal })}>
-            {MODALIDADES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            {MODALIDADES.filter((item) => item.value !== 'sin_factura' || form.modalidad_habitual === 'sin_factura').map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </Select>
         </Field>
         <label className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-2 text-sm md:col-span-3">

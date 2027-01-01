@@ -56,6 +56,8 @@ export type JornadaLinea = {
   incidencia_texto: string | null
   // Facturas de otros días que paga en esta línea (solo con facturación propia).
   facturas_cobradas?: string[] | null
+  /** Papel de esta entrega: con dos iguales del mismo cliente dice cuál es cuál. */
+  numero_documento?: string | null
   created_at: string
 }
 
@@ -68,6 +70,8 @@ export type LineaInput = {
   cobro_anterior: boolean
   incidencia_texto?: string | null
   facturas_cobradas?: string[] | null
+  /** Papel de esta entrega: con dos iguales del mismo cliente dice cuál es cuál. */
+  numero_documento?: string | null
 }
 
 export type JornadaResumen = {

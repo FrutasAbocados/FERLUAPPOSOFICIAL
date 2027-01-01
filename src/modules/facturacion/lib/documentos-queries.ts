@@ -93,7 +93,7 @@ function useAccion<T>(fn: (input: T) => Promise<Record<string, unknown>>) {
   return useMutation({
     mutationFn: fn,
     onSettled: () => {
-      for (const queryKey of [RAIZ, ['pedidos-wa', 'nave'], ['cobros']]) void qc.invalidateQueries({ queryKey })
+      for (const queryKey of [RAIZ, ['pedidos-wa', 'nave'], ['cobros'], ['manager'], ['gestoria']]) void qc.invalidateQueries({ queryKey })
     },
   })
 }

@@ -56,6 +56,7 @@ do $$ declare a text; b text; c text; r jsonb; j uuid; x numeric; begin
  assert pg_temp.err(format('select pg_temp.corr(%L,1,-1,2)',c)) like '%no válido%';
  assert pg_temp.err(format('select facturacion_rectificar(pg_temp.id(%L),null,%L,%L)',a,'rappel','{"concepto":"Rappel","base":500,"iva_pct":4}')) like '%quedan 14%';
  r := facturacion_rectificar(pg_temp.id(a),null,'rappel del mes','{"concepto":"Rappel","base":10,"iva_pct":4}'); assert (r->>'total')::numeric=-10.40, r::text;
+ assert pg_temp.err(format('select facturacion_rectificar(pg_temp.id(%L),null,%L,%L)',a,'rappel del mes','{"concepto":"Rappel","base":10,"iva_pct":4}')) like '%ya ha salido%', 'reintento sin cobertura';
  assert not exists (select 1 from cobros_movimientos where numero_factura='R2027-00001') and exists (select 1 from cobros_movimientos where numero_factura=r->>'numero' and importe=-10.40), 'solo se devuelve lo nuevo: '||pg_temp.cob();
  assert pg_temp.g(a)='invoice|1|51.19|0', pg_temp.g(a);
  assert pg_temp.err(format('select facturacion_rectificar(%L,null,%L)',r->>'id','otra vez')) like '%documento original%';
@@ -65,11 +66,16 @@ delete from cobros_movimientos;
 do $$ declare a text; b text; r jsonb; f text; g record; ids uuid[]; j uuid; antes numeric; begin
  a := pg_temp.pesa(3)->>'numero'; b := pg_temp.pesa(4)->>'numero';
  r := pg_temp.corr(a,1,5,2); assert r->>'numero' like 'A2027-%' and (r->>'total')::numeric=-10.40, 'albarán en negativo: '||r::text;
+ -- La corrección hecha ya en el mes siguiente se factura con su albarán.
+ alter table facturacion_documentos disable trigger user;
+ update facturacion_documentos set fecha_expedicion=fecha_expedicion+40 where numero=r->>'numero';
+ alter table facturacion_documentos enable trigger user;
  select * into g from facturacion_mensual_pendientes((select d from hoy3)) where contact_id='h3';
  assert jsonb_array_length(g.albaranes)=4 and g.ficha_lista, g::text; -- incluye el de emision.sql
  select array_agg((x->>'id')::uuid) into ids from jsonb_array_elements(g.albaranes) x;
  assert pg_temp.err(format('select facturacion_mensual_emitir(%L,1)',ids)) like '%total ha cambiado%';
  assert pg_temp.err(format('select facturacion_mensual_emitir(%L,1)',ids||pg_temp.id('F2027-00001'))) like '%un solo cliente%';
+ assert pg_temp.err(format('select facturacion_mensual_emitir(%L,1)',array_remove(ids,pg_temp.id(r->>'numero')))) like '%correcciones que no están%';
  r := facturacion_mensual_emitir(ids,g.total); f := r->>'numero';
  assert f like 'F2027-%' and (r->>'total')::numeric=g.total and r->'lineas'->0->>'albaran' is not null, r::text;
  assert (select raw->'from'->>'docType'='waybill' and contact_id='h3' from manager_facturas where doc_number=f), 'Manager no la cuenta dos veces';

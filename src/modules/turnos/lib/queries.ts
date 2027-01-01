@@ -97,6 +97,8 @@ export function useSetTurno() {
     onSuccess: () => {
       // Prefijo común: refresca la semana del admin y los rangos de 4 semanas del equipo.
       qc.invalidateQueries({ queryKey: ['turnos', 'rango'] })
+      // El reparto del día sale de los turnos.
+      qc.invalidateQueries({ queryKey: ['pedidos-wa'] })
     },
     onError: (e) => {
       toast({ title: 'No se pudo guardar el turno', description: e instanceof Error ? e.message : '', variant: 'error' })

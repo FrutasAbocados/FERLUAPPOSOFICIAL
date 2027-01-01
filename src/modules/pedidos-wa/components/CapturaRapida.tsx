@@ -233,7 +233,8 @@ export function CapturaRapida() {
         ...g,
       ].slice(0, 20))
       toast({ title: `${clienteMatch.nombre} · ${lineas.length} líneas`, variant: 'success' })
-      setTexto('')
+      // Si mientras se guardaba ya escribías el siguiente, se queda.
+      setTexto((t) => (t === texto ? '' : t))
       inputRef.current?.focus()
     } catch (e: unknown) {
       toast({ title: 'Error al guardar', description: errorMessage(e), variant: 'error' })

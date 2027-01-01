@@ -60,7 +60,7 @@ export function FacturasView({ period }: Props) {
   const lineasConCostePendiente = (data ?? []).reduce((sum, f) => sum + f.costes_pendientes, 0)
   const totalMarcado = facturasMarcadas.reduce((s, f) => s + Number(f.total ?? 0), 0)
   // Las propias no se borran desde aquí.
-  const borrables = (data ?? []).filter(f => !f.id.startsWith('ao-'))
+  const borrables = (data ?? []).filter(f => !/^aoc?-/.test(f.id))
   const allOnPage = borrables.every(f => marcadas.has(f.id)) && borrables.length > 0
 
   const cambiaTipo = (t: 'VENTA' | 'COMPRA') => {
@@ -179,7 +179,7 @@ export function FacturasView({ period }: Props) {
             <li key={f.id}>
               <div className="grid grid-cols-[24px_1fr_auto] items-center gap-2 px-4 py-2 text-sm transition hover:bg-[var(--color-surface-2,#f8fafc)] md:grid-cols-[24px_80px_110px_1fr_100px_110px_110px_110px_70px]">
                 <div>
-                  {tipo === 'VENTA' && !f.id.startsWith('ao-') && (
+                  {tipo === 'VENTA' && !/^aoc?-/.test(f.id) && (
                     <input
                       type="checkbox"
                       checked={marcadas.has(f.id)}
