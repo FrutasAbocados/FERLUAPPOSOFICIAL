@@ -224,17 +224,17 @@ export function useCambiarPapel(fechaReparto: string) {
 export function useCambiarLinea(fechaReparto: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (input: { lineaId: string; producto: string | null }): Promise<string | null> => {
-      const { data, error } = await supabase.rpc('pedidos_wa_nave_linea', { p_linea_id: input.lineaId, p_producto: input.producto })
+    mutationFn: async (input: { lineaId: string; producto: string | null; unidad?: string }): Promise<string | null> => {
+      const { data, error } = await supabase.rpc('pedidos_wa_nave_linea', { p_linea_id: input.lineaId, p_producto: input.producto, ...(input.unidad ? { p_unidad: input.unidad } : {}) })
       if (error) throw error
       return data as string | null
     },
     // Se ve cambiado sin esperar a recargar la lista; el precio y la medida llegan con ella.
-    onSuccess: (id, { lineaId, producto }) => qc.setQueryData<NavePedido[]>(naveKey(fechaReparto), (lista) => lista?.map((p) => ({
+    onSuccess: (id, { lineaId, producto, unidad }) => qc.setQueryData<NavePedido[]>(naveKey(fechaReparto), (lista) => lista?.map((p) => ({
       ...p,
       lineas: producto === null
         ? p.lineas.filter((l) => l.id !== lineaId)
-        : p.lineas.map((l) => (l.id === lineaId && id !== lineaId ? { ...l, id: id ?? l.id, producto, precio: null, precio_manual: null, sugerida: null } : l)),
+        : p.lineas.map((l) => (l.id === lineaId && id !== lineaId ? { ...l, id: id ?? l.id, producto, unidad: unidad ?? l.unidad, precio: null, precio_manual: null, sugerida: null } : l)),
     }))),
     onSettled: () => { void qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }) },
   })
