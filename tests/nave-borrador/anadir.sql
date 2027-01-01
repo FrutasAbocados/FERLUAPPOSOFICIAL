@@ -51,8 +51,22 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=date '2027
  r:=pedidos_wa_nave_documentos(v)->0;
  assert jsonb_array_length(r->'lineas')=1 and r->'lineas'->0->>'id'=b::text and r->>'numero' is not null, r::text;
  assert (select jsonb_array_length(documento->'lineas')=2 from facturacion_documentos where pedido_wa_id=v), 'el documento guardado lo conserva para poder corregirlo';
- perform pedidos_wa_nave_guardar(v,jsonb_build_array(jsonb_build_object('id',a,'cantidad',8),jsonb_build_object('id',b,'cantidad',2)),1);
+ -- Lo corrige otra persona: el apunte cambia igual.
+ perform set_config('test.uid','00000000-0000-0000-0000-00000000000b',false);
+ perform pedidos_wa_nave_guardar(v,jsonb_build_array(jsonb_build_object('id',a,'cantidad',0),jsonb_build_object('id',b,'cantidad',0.5)),1);
+ assert (select count(*)=1 and min(descripcion)='Debemos 8 ud Limon' from incidencias where origen_pedido_id=v);
+ perform pedidos_wa_nave_guardar(v,jsonb_build_array(jsonb_build_object('id',a,'cantidad',8),jsonb_build_object('id',b,'cantidad',2)),2);
  assert not exists (select 1 from incidencias where origen_pedido_id=v), 'servido: se borra';
 end $$;
 reset test.uid;
+-- Supabase rechaza desde la app los UPDATE y DELETE sin WHERE; aquí no salta solo, así que se busca en el código.
+do $$ declare f record; d text; m text; begin
+ for f in select proname, pg_get_functiondef(oid) as d from pg_proc where pronamespace='public'::regnamespace and prokind='f' loop
+  d := regexp_replace(f.d,'--[^\n]*','','g');
+  while d ~ '\([^()]*\)' loop d := regexp_replace(d,'\([^()]*\)','#','g'); end loop;
+  for m in select r[1] from regexp_matches(d,'((?:\mupdate\s+(?:only\s+)?[a-z_.]+(?:\s+(?:as\s+)?[a-z_]+)?\s+set\s|\mdelete\s+from\s)[^;]*;)','gi') r loop
+   assert m ~* '\mwhere\M', f.proname || ' sin WHERE: ' || m;
+  end loop;
+ end loop;
+end $$;
 select 'anadir ok';
