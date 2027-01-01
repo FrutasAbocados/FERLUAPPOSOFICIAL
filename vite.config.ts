@@ -16,6 +16,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-avocado-3d.png'],
       workbox: {
+        // Los avisos con la app cerrada
+        importScripts: ['/avisos-sw.js'],
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         // El HTML precacheado se reserva para cuando falla la red. Así una
@@ -28,6 +30,7 @@ export default defineConfig({
           options: { precacheFallback: { fallbackURL: `/${offlineShell}` } },
         }],
         globIgnores: [
+          'avisos-sw.js',
           '**/vendor-excel-*.js',
           '**/vendor-exceljs-*.js',
           '**/vendor-recharts-*.js',

@@ -23,6 +23,9 @@ import { INCENTIVOS_TRABAJADORES_VISIBLES } from '@/modules/trabajadores/lib/fea
 const BriefingDiarioCard = lazy(() =>
   import('@/modules/dashboard/components/BriefingDiarioCard').then(m => ({ default: m.BriefingDiarioCard }))
 )
+const PushCTA = lazy(() =>
+  import('@/modules/dashboard/components/NotificacionesPanel').then(m => ({ default: m.PushCTA }))
+)
 const NotificacionesPanel = lazy(() =>
   import('@/modules/dashboard/components/NotificacionesPanel').then(m => ({ default: m.NotificacionesPanel }))
 )
@@ -396,6 +399,7 @@ function HomeAdmin() {
 
         {/* ── NOTIFICACIONES — tira horizontal full-width debajo del grid ── */}
         <NotifStrip />
+        <Suspense fallback={null}><div className="mt-3"><PushCTA inline /></div></Suspense>
       </div>
     </div>
   )
