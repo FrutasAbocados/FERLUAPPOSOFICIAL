@@ -24,4 +24,18 @@ do $$ begin
  assert (select holded_product_name||' '||precio_resuelto::numeric(9,2) from pedidos_wa_resolver_completo_interno('00000000-0000-0000-0000-000000000301') where orden=9) = 'AGUACATE TERRENO KG 4.99',
   (select holded_product_name||' '||precio_resuelto from pedidos_wa_resolver_completo_interno('00000000-0000-0000-0000-000000000301') where orden=9);
 end $$;
+-- Lote: gana la compra más reciente de las dos y, con más de 15 días, en blanco.
+\i supabase/migrations/20270101123416_lote_mas_reciente.sql
+insert into pedidos_wa_lineas(pedido_id,orden,producto_normalizado,cantidad,unidad) values ('00000000-0000-0000-0000-000000000301',10,'Lotezq',1,'kg');
+insert into pedidos_wa_productos_holded(producto_normalizado,holded_product_id,holded_product_name) values ('lotezq','lotezq','LOTEZQ');
+insert into pedidos_wa_compras(id,proveedor_nombre,fecha,num_factura) values ('00000000-0000-0000-0000-0000000000eb','P',current_date-90,'VIEJA');
+insert into pedidos_wa_compras_lineas(compra_id,orden,descripcion,unidad,cantidad) values ('00000000-0000-0000-0000-0000000000eb',1,'LOTEZQ','kg',5);
+do $$ declare t text; begin
+ select trazabilidad into t from pedidos_wa_resolver_completo_interno('00000000-0000-0000-0000-000000000301') where orden=10;
+ assert t is null, 'viejo: '||t;
+ insert into manager_facturas(id,tipo,contact_id,fecha,doc_number) values ('c9','COMPRA','h3',current_date-3,'NUEVA');
+ insert into manager_lineas(id,factura_id,tipo,contact_id,fecha,nombre,price,tax_rate,product_id) values ('z','c9','COMPRA','h3',current_date-3,'LOTEZQ',1,4,'lotezq');
+ select trazabilidad into t from pedidos_wa_resolver_completo_interno('00000000-0000-0000-0000-000000000301') where orden=10;
+ assert t = 'L'||to_char(current_date-3,'YYMMDD')||' · NUEVA', coalesce(t,'nada');
+end $$;
 select 'OK precio por nombre' as resultado;
