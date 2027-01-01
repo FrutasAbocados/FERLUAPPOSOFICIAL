@@ -526,6 +526,7 @@ export function useReasignarPedido() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
       qc.invalidateQueries({ queryKey: KEYS.holdedLogs(vars.fecha) })
       qc.invalidateQueries({ queryKey: KEYS.faltasSugeridas(vars.fecha) })
     },
@@ -558,6 +559,7 @@ export function useReemitirBorrador() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
       qc.invalidateQueries({ queryKey: KEYS.faltasSugeridas(vars.fecha) })
     },
   })
@@ -736,6 +738,7 @@ export function useConfirmarPedido() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
       qc.invalidateQueries({ queryKey: KEYS.holdedLogs(vars.fecha) })
     },
   })
@@ -755,6 +758,7 @@ export function useReordenarRuta() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
     },
   })
 }
@@ -829,6 +833,7 @@ export function useCrearPedido() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
       if (vars.fila) qc.invalidateQueries({ queryKey: KEYS.whatsappFilas(vars.fecha) })
     },
   })
@@ -873,6 +878,7 @@ export function useActualizarPedido() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
     },
   })
 }
@@ -887,6 +893,7 @@ export function useEliminarPedido() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
     },
   })
 }
@@ -918,6 +925,7 @@ export function useActualizarLineaPedido() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
       qc.invalidateQueries({ queryKey: KEYS.cotejo(vars.fecha) })
       qc.invalidateQueries({ queryKey: KEYS.compraOperativa(vars.fecha) })
       qc.invalidateQueries({ queryKey: KEYS.faltasSugeridas(vars.fecha) })
@@ -937,6 +945,7 @@ export function useEliminarLineaPedido() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
       qc.invalidateQueries({ queryKey: KEYS.cotejo(vars.fecha) })
       qc.invalidateQueries({ queryKey: KEYS.compraOperativa(vars.fecha) })
       qc.invalidateQueries({ queryKey: KEYS.faltasSugeridas(vars.fecha) })
@@ -986,6 +995,7 @@ export function useAgregarLineaPedido() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
       qc.invalidateQueries({ queryKey: KEYS.cotejo(vars.fecha) })
       qc.invalidateQueries({ queryKey: KEYS.compraOperativa(vars.fecha) })
       qc.invalidateQueries({ queryKey: KEYS.faltasSugeridas(vars.fecha) })
@@ -1254,6 +1264,7 @@ export function useAplicarFaltasSugeridas() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+      qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
     },
   })
 }
@@ -1999,6 +2010,7 @@ export function useSubirPedidoAHolded() {
     onSuccess: (res, vars) => {
       if ('holded_invoice_id' in res && res.holded_invoice_id) {
         qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
+        qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
         qc.invalidateQueries({ queryKey: KEYS.holdedLogs(vars.fecha) })
       }
     },
