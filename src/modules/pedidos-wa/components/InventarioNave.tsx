@@ -7,11 +7,15 @@ import { useGuardarInventarioNave } from '../lib/nave'
 import { ABREVIATURAS_FALLBACK, loadDiccionario } from '../lib/parser/diccionario'
 import { useInventarioDelDia } from '../lib/queries'
 
+const llevarAqui = (el: HTMLTextAreaElement | null) => el?.scrollIntoView({ block: 'center' })
+
 /** Inventario al acabar los pedidos, antes de salir de ruta. De aquí sale la lista de compra. */
-export function InventarioNave({ fecha }: { fecha: string }) {
+export function InventarioNave({ fecha, abrir = false }: { fecha: string; abrir?: boolean }) {
   const { data: guardado, isLoading, error } = useInventarioDelDia(fecha)
   const guardar = useGuardarInventarioNave(fecha)
-  const [texto, setTexto] = useState<string | null>(null)
+  const [escrito, setTexto] = useState<string | null | undefined>(undefined)
+  // Desde el aviso se llega con el cuadro ya abierto, salvo que otro lo haya subido mientras.
+  const texto = escrito === undefined ? (abrir && !isLoading && !guardado ? '' : null) : escrito
   const [dict, setDict] = useState<Record<string, string>>(ABREVIATURAS_FALLBACK)
   const abierto = texto !== null
   useEffect(() => { if (abierto) void loadDiccionario().then((d) => setDict(d.dict)) }, [abierto])
@@ -38,12 +42,13 @@ export function InventarioNave({ fecha }: { fecha: string }) {
       <h3 className="text-sm font-semibold text-[var(--ink)]">Inventario: lo que queda en cámara</h3>
       <textarea
         autoFocus
+        ref={llevarAqui}
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
         rows={8}
         maxLength={20000}
         aria-label="Inventario"
-        placeholder={'Un producto por línea:\n2 c naranja\n5 kg fresa\n8 rúcula'}
+        placeholder={'Pega aquí el inventario, un producto por línea:\n2 c naranja\n5 kg fresa\n8 rúcula'}
         className="w-full rounded-md border border-[var(--line)] bg-[var(--surface)] p-2 text-base text-[var(--ink)]"
       />
       {dudas.length > 0 && (

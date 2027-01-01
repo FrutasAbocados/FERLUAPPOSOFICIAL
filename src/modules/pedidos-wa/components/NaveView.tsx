@@ -172,7 +172,7 @@ export function NaveView() {
           ) : <p className="py-3 text-sm text-[var(--ink-dim)]">Aún no hay ninguno confirmado.</p>)}
         </div>
       )}
-      {(esAdmin || fecha === hoyMadrid()) && <InventarioNave key={fecha} fecha={fecha} />}
+      {(esAdmin || fecha === hoyMadrid()) && <InventarioNave key={fecha} fecha={fecha} abrir={params.get('inventario') === '1'} />}
       <TareasNave fecha={fecha} esAdmin={esAdmin} />
     </div>
   )

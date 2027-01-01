@@ -159,14 +159,14 @@ function folio(a: AlbaranValorado): string {
     <header>
       ${a.sin_membrete ? '<div class="emisor"></div>' : `<img class="logo" src="${rutaLogo()}" alt="${esc(EMISOR.marca)}">
       <div class="emisor"><b>${esc(EMISOR.marca)}</b><div>${esc(emisor.nombre)}</div><div>NIF ${esc(emisor.nif)}</div>${direccionDe(emisor) ? `<div>${esc(direccionDe(emisor))}</div>` : ''}</div>`}
-      <div class="doc"><div class="titulo">${tituloDocumento(a)}</div><div class="numero">${a.numero ? esc(a.numero) : 'Sin número'}</div></div>
+      <div class="doc"><div class="titulo">${tituloDocumento(a)}</div>${a.numero || !a.sin_membrete ? `<div class="numero">${a.numero ? esc(a.numero) : 'Sin número'}</div>` : ''}</div>
     </header>
     <div class="franja"></div>
     <div class="datos">
       <div class="cliente"><div class="rotulo">Cliente</div>
         <div class="nombre">${esc(c.nombre)}</div>
         ${c.comercial && c.comercial !== c.nombre ? `<div>${esc(c.comercial)}</div>` : ''}
-        <div>${c.nif ? `NIF ${esc(c.nif)}` : '<b class="aviso">SIN NIF</b>'}</div>
+        ${c.nif ? `<div>NIF ${esc(c.nif)}</div>` : a.sin_membrete ? '' : '<div><b class="aviso">SIN NIF</b></div>'}
         ${direccion ? `<div>${esc(direccion)}</div>` : ''}
       </div>
       <dl>${detallesDocumento(a).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>

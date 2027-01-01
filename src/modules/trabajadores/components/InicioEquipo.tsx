@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { format, startOfMonth } from 'date-fns'
 import { ChevronRight, ClipboardCheck, ClipboardList, PackageX, Plus, Scale, ShoppingBasket, Truck, Weight, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { AvisoInventario } from '@/modules/pedidos-wa/components/AvisoInventario'
 import { useResumenRuta } from '@/modules/pedidos-wa/lib/rutas'
 import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
 import { useAuth } from '@/shared/auth/useAuth'
@@ -28,6 +29,7 @@ export function InicioEquipo() {
   ]
   return (
     <div className="space-y-3">
+      <AvisoInventario />
       <FichajeIncidenciasAviso />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {emisionPropia || previa ? <RutaYPedidos ir={ir} /> : <Boton to="/pedidos-wa" Icon={Weight} titulo="Pedidos" detalle="Ver los pedidos" />}
