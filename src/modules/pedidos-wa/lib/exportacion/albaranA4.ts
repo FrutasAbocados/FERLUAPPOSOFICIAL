@@ -36,6 +36,8 @@ export type AlbaranValorado = {
   corrige?: { numero: string; fecha: string }
   motivo?: string | null
   mensual?: boolean
+  /** El Abuelo: su papel va sin logo ni datos de Abocados. */
+  sin_membrete?: boolean
   /** QR tributario: solo en facturas y rectificativas con VERI*FACTU encendido. */
   verifactu?: { entorno: 'pruebas' | 'produccion'; modalidad?: 'con_envio' | 'sin_envio'; qr: string }
   /** Motivo por el que no se pudo emitir; el peso sí queda guardado. */
@@ -155,8 +157,8 @@ function folio(a: AlbaranValorado): string {
   const tipos = a.iva.map((t) => `<tr><td>IVA ${cant.format(t.iva_pct)} %</td><td class="n">${eur.format(t.base)}</td><td class="n">${eur.format(t.cuota)}</td></tr>`).join('')
   return `<section class="folio">
     <header>
-      <img class="logo" src="${rutaLogo()}" alt="${esc(EMISOR.marca)}">
-      <div class="emisor"><b>${esc(EMISOR.marca)}</b><div>${esc(emisor.nombre)}</div><div>NIF ${esc(emisor.nif)}</div>${direccionDe(emisor) ? `<div>${esc(direccionDe(emisor))}</div>` : ''}</div>
+      ${a.sin_membrete ? '<div class="emisor"></div>' : `<img class="logo" src="${rutaLogo()}" alt="${esc(EMISOR.marca)}">
+      <div class="emisor"><b>${esc(EMISOR.marca)}</b><div>${esc(emisor.nombre)}</div><div>NIF ${esc(emisor.nif)}</div>${direccionDe(emisor) ? `<div>${esc(direccionDe(emisor))}</div>` : ''}</div>`}
       <div class="doc"><div class="titulo">${tituloDocumento(a)}</div><div class="numero">${a.numero ? esc(a.numero) : 'Sin número'}</div></div>
     </header>
     <div class="franja"></div>

@@ -45,3 +45,11 @@ p -f tests/nave-borrador/verifactu-envio.sql
 p -f tests/nave-borrador/precio.sql
 p < <(sed '/owner to postgres;$/d' supabase/migrations/20270101210000_*.sql)
 p -f tests/nave-borrador/borrar.sql
+# precio.sql deja el resolver real sin el interruptor del lote; la migración cambia el de producción, que lo lleva.
+p <<'SQL'
+do $$ declare d text := pg_get_functiondef('public.pedidos_wa_resolver_completo_interno(uuid)'::regprocedure); begin
+ drop function public.pedidos_wa_resolver_completo_interno(uuid);
+ execute replace(d, '(p_pedido_id uuid)', '(p_pedido_id uuid, p_lote boolean default true)'); end $$;
+SQL
+p < <(sed '/owner to postgres;$/d' supabase/migrations/20270101230000_*.sql)
+p -f tests/nave-borrador/abuelo.sql

@@ -47,3 +47,10 @@ test('un folio por pedido', () => {
   const a = normalizarAlbaran(RAW)
   assert.equal(htmlAlbaranesA4([a, a, a]).match(/class="folio"/g)?.length, 3)
 })
+
+test('el papel de El Abuelo va sin logo ni datos de Abocados; el de los demás, con ellos', () => {
+  const html = htmlAlbaranesA4([{ ...normalizarAlbaran(RAW), sin_membrete: true }])
+  assert.doesNotMatch(html, /<img class="logo"|Frutas Abocados|B22560510/)
+  assert.match(html, /46,74/)
+  assert.match(htmlAlbaranesA4([normalizarAlbaran(RAW)]), /<img class="logo"/)
+})
