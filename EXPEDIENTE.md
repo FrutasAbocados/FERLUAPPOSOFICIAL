@@ -29,6 +29,7 @@
   - Clientes: con la emisión propia, sin repartidor, horario ni salida (Luis, 1-1).
   - Manager e Inicio dejan de releer el documento de Holded entero (`es_borrador`, `de_albaran`): mismo resultado, la previsión pasa de 96 a 23 ms.
   - Tareas de la base espaciadas porque ocupaban el servidor: los avisos de un socio de cada 30 min a 6 veces al día y el resumen de un proyecto retirado de cada 15 min a cada 3 h. Se deshace cambiando el horario.
+  - Fallo propio corregido: entre las 02:39 y las 02:54 del 1-1 la vista de ventas de Manager quedó sin `security_invoker` y dos cuentas sin permiso podían leerla por la API. Repuesto (`20270101015411`). Recordar: `create or replace view` lo pierde siempre.
   - Marcha atrás: interruptor a `false`.
   - PENDIENTE: ver la primera factura real F2027-00001 en papel, en Cobros y en Manager; un iPhone y la impresora reales; borrar las llaves temporales; saber si la base tiene copias automáticas del proveedor.
 - **31-12, tarde (Claude, encargo de Luis: pulir recorridos) · Pantallas de administración más simples. PUBLICADO (PR #23).**
