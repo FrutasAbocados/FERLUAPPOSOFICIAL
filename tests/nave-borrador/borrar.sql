@@ -6,7 +6,7 @@ create function public.pedidos_wa_resolver_completo_interno(p_pedido_id uuid, p_
 create or replace function public.pedidos_wa_resolver_completo(p_pedido_id uuid) returns table(linea_id uuid, orden int, producto_normalizado text, holded_product_id text, holded_product_name text, unidad text, es_gratis boolean, trazabilidad text, precio_fuente text, cantidad numeric, iva_pct numeric, precio_resuelto numeric, precio_fecha date) language sql stable as $$ select linea_id, orden, producto_normalizado, holded_product_id, holded_product_name, unidad, es_gratis, trazabilidad, precio_fuente, cantidad, iva_pct, precio_resuelto, precio_fecha from public.pedidos_wa_resolver_completo_interno(p_pedido_id) $$;
 create function public.puede_operar_pedidos_wa() returns boolean language sql stable as $$ select public.pedidos_wa_nave_puede() $$;
 create table if not exists public.facturacion_verifactu_simulaciones(borrador_id uuid);
-grant usage on schema public to authenticated; grant select, insert, update on public.pedidos_wa_lineas, public.pedidos_wa to authenticated;
+grant usage on schema public to authenticated; grant select, insert, update, delete on public.pedidos_wa_lineas, public.pedidos_wa to authenticated;
 create function pg_temp.err10(q text) returns text language plpgsql as $$ begin execute q; return null; exception when others then return sqlerrm; end $$;
 do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at time zone 'Europe/Madrid')::date; v uuid; w uuid; b uuid; bl uuid; n int; r jsonb; x text; begin
  delete from repartos_jornada where fecha>=h-1;
@@ -33,6 +33,9 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  assert pg_temp.err10(format('update pedidos_wa_lineas set precio_puesto=1 where pedido_id=%L',v)) like '%desde «Pedidos»%', 'precio directo';
  assert pg_temp.err10(format('insert into pedidos_wa_lineas(pedido_id,orden,producto_normalizado,producto_raw,cantidad,unidad,precio_puesto) values (%L,9,''x'',''x'',1,''kg'',1)',v)) like '%desde «Pedidos»%', 'línea con precio directo';
  assert pg_temp.err10(format('update pedidos_wa_lineas set cantidad=cantidad where pedido_id=%L',v)) is null, 'la cantidad sí';
+ assert pg_temp.err10(format('delete from pedidos_wa where id=%L',v)) like '%desde «Eliminar pedido»%', 'borrado directo';
+ update pedidos_wa_lineas set unidad='caja' where pedido_id=v and orden=1;
+ assert (select precio_puesto is null from pedidos_wa_lineas where pedido_id=v and orden=1), 'otra unidad: vuelve el precio de siempre';
  reset role;
  -- Con documento de Holded tampoco se borra, aunque se llame sin la pantalla.
  update pedidos_wa set holded_invoice_num='F-PRUEBA' where id=v;

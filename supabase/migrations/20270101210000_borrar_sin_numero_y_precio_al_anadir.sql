@@ -94,6 +94,19 @@ grant execute on function public.pedidos_wa_eliminar(uuid) to authenticated;
 comment on function public.pedidos_wa_eliminar(uuid) is
   'Borra un pedido sin número (queda en pedidos_wa_borrados), libera sus lotes y su borrador. Con documento emitido no deja.';
 
+-- Borrando directamente en la tabla se saltarían las reglas y el apunte: el equipo solo borra con la función.
+create function public.pedidos_wa_borrado_protegido() returns trigger language plpgsql set search_path to 'public' as $$
+begin
+  if current_user in ('authenticated', 'anon') and public.is_admin() is not true then
+    raise exception 'los pedidos se borran desde «Eliminar pedido»' using errcode = '42501';
+  end if;
+  return old;
+end;
+$$;
+revoke all on function public.pedidos_wa_borrado_protegido() from public, anon, authenticated;
+create trigger pedidos_wa_01_borrado before delete on public.pedidos_wa
+  for each row execute function public.pedidos_wa_borrado_protegido();
+
 -- 2. Precio al añadir ---------------------------------------------------------------------------------------------
 alter table public.pedidos_wa_lineas add column precio_puesto numeric
   check (precio_puesto > 0 and precio_puesto <= 999999 and scale(precio_puesto) <= 6);
@@ -105,6 +118,11 @@ begin
   if current_user in ('authenticated', 'anon') and public.is_admin() is not true
      and new.precio_puesto is distinct from (case when tg_op = 'UPDATE' then old.precio_puesto end) then
     raise exception 'el precio se pone desde «Pedidos»' using errcode = '42501';
+  end if;
+  -- El precio es de ese producto y esa unidad: si cambian, vuelve el de siempre.
+  if tg_op = 'UPDATE' and new.precio_puesto is not distinct from old.precio_puesto
+     and (lower(new.producto_normalizado), new.unidad) is distinct from (lower(old.producto_normalizado), old.unidad) then
+    new.precio_puesto := null;
   end if;
   return new;
 end;
