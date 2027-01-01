@@ -59,7 +59,9 @@ export function FacturasView({ period }: Props) {
   const facturasConCostePendiente = (data ?? []).filter(f => f.costes_pendientes > 0).length
   const lineasConCostePendiente = (data ?? []).reduce((sum, f) => sum + f.costes_pendientes, 0)
   const totalMarcado = facturasMarcadas.reduce((s, f) => s + Number(f.total ?? 0), 0)
-  const allOnPage = (data ?? []).every(f => marcadas.has(f.id)) && (data ?? []).length > 0
+  // Las propias no se borran desde aquí.
+  const borrables = (data ?? []).filter(f => !f.id.startsWith('ao-'))
+  const allOnPage = borrables.every(f => marcadas.has(f.id)) && borrables.length > 0
 
   const cambiaTipo = (t: 'VENTA' | 'COMPRA') => {
     setTipo(t); setSubtipo(null); setMarcadas(new Set())
@@ -76,7 +78,7 @@ export function FacturasView({ period }: Props) {
     const ids = facturasMarcadas.map(f => f.id)
     const ok = await confirm({
       title: `¿Eliminar ${ids.length} factura${ids.length > 1 ? 's' : ''}?`,
-      description: 'Se eliminarán de AbocadosOS de forma permanente (líneas incluidas). Si existen en Holded, volverán en el próximo sync horario.',
+      description: 'Se eliminarán de AbocadosOS de forma permanente (líneas incluidas). Las de la app no se borran aquí: se corrigen en Facturación.',
       confirmLabel: 'Eliminar',
       variant: 'danger',
     })
@@ -94,11 +96,11 @@ export function FacturasView({ period }: Props) {
     setMarcadas(prev => {
       if (allOnPage) {
         const next = new Set(prev)
-        for (const f of (data ?? [])) next.delete(f.id)
+        for (const f of borrables) next.delete(f.id)
         return next
       }
       const next = new Set(prev)
-      for (const f of (data ?? [])) next.add(f.id)
+      for (const f of borrables) next.add(f.id)
       return next
     })
   }
@@ -177,7 +179,7 @@ export function FacturasView({ period }: Props) {
             <li key={f.id}>
               <div className="grid grid-cols-[24px_1fr_auto] items-center gap-2 px-4 py-2 text-sm transition hover:bg-[var(--color-surface-2,#f8fafc)] md:grid-cols-[24px_80px_110px_1fr_100px_110px_110px_110px_70px]">
                 <div>
-                  {tipo === 'VENTA' && (
+                  {tipo === 'VENTA' && !f.id.startsWith('ao-') && (
                     <input
                       type="checkbox"
                       checked={marcadas.has(f.id)}

@@ -60,7 +60,7 @@ export function CosteManualQuickFix({ producto, onClose }: Props) {
             <div className="font-semibold text-[var(--color-ink)]">{productNombre}</div>
             <div className="mt-0.5 text-[10px] text-[var(--color-ink-3)]">
               {byName
-                ? 'Producto sin enlace a Holded (factura PDF). Se fija el coste por nombre y manda sobre el cálculo automático.'
+                ? 'Producto sin enlazar al catálogo. Se fija el coste por nombre y manda sobre el cálculo automático.'
                 : 'Anula el cálculo automático (media 4 últimas compras). De aquí en adelante el sistema usa este coste.'}
             </div>
           </div>

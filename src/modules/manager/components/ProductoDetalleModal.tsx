@@ -140,7 +140,7 @@ export function ProductoDetalleModal({ producto, period, onClose }: Props) {
           </h3>
           <p className="mt-0.5 text-xs text-[var(--color-ink-3)]">
             {byName
-              ? 'Este producto no está enlazado a Holded (entra por factura PDF). El coste se fija por nombre y manda sobre cualquier cálculo automático.'
+              ? 'Este producto no está enlazado al catálogo. El coste se fija por nombre y manda sobre cualquier cálculo automático.'
               : 'El coste vigente en cada venta es el override más reciente con fecha ≤ fecha de la venta. El histórico queda intacto.'}
           </p>
 

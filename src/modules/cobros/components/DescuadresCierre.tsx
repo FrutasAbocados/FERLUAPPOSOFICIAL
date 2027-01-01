@@ -160,7 +160,7 @@ function FilaDescuadre({ d }: { d: DescuadreCierre }) {
             <>
               {d.candidatas.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs text-[var(--color-ink-3)]">Factura de Holded:</span>
+                  <span className="text-xs text-[var(--color-ink-3)]">Factura:</span>
                   {d.candidatas.map((c) => (
                     <button
                       key={c.doc_number}

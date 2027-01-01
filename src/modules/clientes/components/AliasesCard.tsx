@@ -49,7 +49,7 @@ export function AliasesCard({ canon }: { canon: string }) {
       </div>
       {aliases.length === 0 ? (
         <div className="px-3 py-3 text-xs text-[var(--color-ink-3)]">
-          Sin alias. Usa "Unir duplicado" si Holded tiene este cliente con otros nombres distintos.
+          Sin alias. Usa "Unir duplicado" si este cliente sale con otros nombres.
         </div>
       ) : (
         <ul className="divide-y divide-[var(--color-border)]">
@@ -114,7 +114,7 @@ function UnirDuplicadoModal({ canon, onClose, onAdded }: { canon: string; onClos
         </header>
         <div className="p-5 space-y-3">
           <p className="text-xs text-[var(--color-ink-3)]">
-            Busca el nombre tal y como aparece en Holded. Las facturas con ese nombre se unificarán bajo "{canon}".
+            Busca el nombre tal y como aparece en las facturas. Las facturas con ese nombre se unificarán bajo "{canon}".
           </p>
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ink-3)]" />
@@ -132,7 +132,7 @@ function UnirDuplicadoModal({ canon, onClose, onAdded }: { canon: string; onClos
             <div className="max-h-72 overflow-y-auto rounded-md border border-[var(--color-border)]">
               {isFetching && <div className="px-3 py-3 text-xs text-[var(--color-ink-3)]">Buscando…</div>}
               {!isFetching && candidatos.length === 0 && (
-                <div className="px-3 py-3 text-xs text-[var(--color-ink-3)]">Sin coincidencias en Holded</div>
+                <div className="px-3 py-3 text-xs text-[var(--color-ink-3)]">Sin coincidencias</div>
               )}
               {candidatos.map((c) => (
                 <button

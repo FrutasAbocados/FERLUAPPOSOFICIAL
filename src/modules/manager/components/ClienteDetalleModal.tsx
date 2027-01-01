@@ -91,7 +91,7 @@ export function ClienteDetalleModal({ cliente, period, onClose }: Props) {
         {/* Aliases */}
         <section className="border-b border-[var(--color-border)] px-5 py-4">
           <h3 className="text-sm font-semibold text-[var(--color-ink)]">Nombres unificados (aliases)</h3>
-          <p className="mt-0.5 text-xs text-[var(--color-ink-3)]">Si este cliente aparece en Holded con varios nombres, añádelos aquí para que cuenten como uno solo en todo el Manager.</p>
+          <p className="mt-0.5 text-xs text-[var(--color-ink-3)]">Si este cliente aparece con varios nombres, añádelos aquí para que cuenten como uno solo en todo el Manager.</p>
 
           {aliasesEsteCliente.length > 0 && (
             <ul className="mt-2 space-y-1">
@@ -106,7 +106,7 @@ export function ClienteDetalleModal({ cliente, period, onClose }: Props) {
 
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Input
-              placeholder="Nombre de Holded a unificar (escribe tal cual aparece)"
+              placeholder="Otro nombre de este cliente, tal cual aparece"
               value={nuevoAlias}
               onChange={(e) => setNuevoAlias(e.target.value)}
               className="h-9 flex-1 min-w-[260px]"
@@ -119,7 +119,7 @@ export function ClienteDetalleModal({ cliente, period, onClose }: Props) {
             <div className="mt-2 rounded-md border border-[oklch(78%_.11_224_/_0.45)] bg-[oklch(93%_.06_220_/_0.75)] px-3 py-1.5 text-xs text-[oklch(39%_.11_224)] dark:bg-[oklch(30%_.08_224_/_0.42)] dark:text-[oklch(76%_.12_224)]">
               {preview.isLoading && 'Buscando…'}
               {preview.data && preview.data.docs === 0 && (
-                <span>⚠️ No hay facturas con ese nombre exacto. Verifica que coincide con Holded.</span>
+                <span>⚠️ No hay facturas con ese nombre exacto. Revisa cómo está escrito.</span>
               )}
               {preview.data && preview.data.docs > 0 && (
                 <span>

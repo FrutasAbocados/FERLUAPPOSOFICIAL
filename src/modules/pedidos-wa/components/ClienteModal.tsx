@@ -202,7 +202,7 @@ export function ClienteModal({ cliente, onClose, onSaved, nombreInicial }: Props
           {form.tipo_factura === 'HOLDED' && (
             <Field
               label={propia ? 'Documento' : 'Documento Holded'}
-              hint={propia ? 'Lo que sale al confirmar el pedido.' : 'Cuando subas el pedido a Holded, se creará este tipo de documento.'}
+              hint={propia ? 'Lo que sale al pesar el pedido.' : 'Cuando subas el pedido a Holded, se creará este tipo de documento.'}
             >
               <Select
                 value={form.holded_doc_type ?? ''}

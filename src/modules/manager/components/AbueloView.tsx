@@ -176,7 +176,7 @@ export function AbueloView({ period }: Props) {
       <header className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3">
         <h2 className="font-display text-lg font-bold text-[var(--color-ink)]">Frutería propia (El Abuelo)</h2>
         <p className="mt-0.5 text-sm text-[var(--color-ink-2)]">
-          Ventas que no pasan por Holded. Factura completa con líneas para análisis interno.
+          Ventas que no llevan factura de la app. Factura completa con líneas para análisis interno.
         </p>
       </header>
 

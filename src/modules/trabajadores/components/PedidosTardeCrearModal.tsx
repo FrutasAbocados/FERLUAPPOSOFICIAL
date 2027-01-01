@@ -66,7 +66,7 @@ export function PedidosTardeCrearModal({ existingFacturaIds, onClose }: Props) {
       <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3">
         <div>
           <h2 className="font-display text-lg font-bold text-[var(--ink)]">Crear factura</h2>
-          <p className="text-xs text-[var(--ink-dim)]">Busca una factura de venta ya sincronizada desde Holded.</p>
+          <p className="text-xs text-[var(--ink-dim)]">Busca una factura o un albarán ya hecho.</p>
         </div>
         <button
           type="button"

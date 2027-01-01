@@ -126,7 +126,7 @@ export function PvpSugeridoCard({ enabled = true }: { enabled?: boolean }) {
 
       <p className="mono mt-4 text-[10px] uppercase tracking-[0.12em] text-[var(--ink-mute)]">
         PVP sugerido = coste actual / (1 − margen objetivo). Solo aparecen productos cuyo coste subió ≥15% en 14d
-        y donde tu PVP medio actual no llega al margen objetivo. La cifra es una guía, no toca tarifas Holded automáticamente.
+        y donde tu PVP medio actual no llega al margen objetivo. La cifra es una guía, no cambia ningún precio sola.
       </p>
     </section>
   )
