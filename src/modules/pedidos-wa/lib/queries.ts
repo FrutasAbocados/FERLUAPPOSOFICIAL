@@ -495,6 +495,8 @@ export function usePedidosDelDia(fecha: string) {
       }
       return rows
     },
+    // Lo borrado con el reparto en marcha queda anulado en la base: no se enseña.
+    select: rows => (esperaHolded ? rows : rows.filter(p => p.estado !== 'cancelado')),
     // Seguir los reintentos del reconciliador con la vista abierta. Con emisión propia nada va a Holded: no hay qué esperar.
     refetchInterval: query => esperaHolded && query.state.data?.some(p =>
       p.estado !== 'pendiente' && p.estado !== 'cancelado'
@@ -887,11 +889,13 @@ export function useEliminarPedido() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: { id: string; fecha: string }) => {
-      // RPC: también retira el borrador sombra de facturación si sigue intacto
+      // RPC: solo sin número; retira también su borrador y libera sus lotes
       const { error } = await supabase.rpc('pedidos_wa_eliminar', { p_pedido_id: input.id })
       if (error) throw error
     },
     onSuccess: (_d, vars) => {
+      // Deja de verse al momento, sin esperar a recargar la lista.
+      qc.setQueriesData<{ id: string }[]>({ queryKey: ['pedidos-wa', 'nave'] }, (lista) => (Array.isArray(lista) ? lista.filter((p) => p.id !== vars.id) : lista))
       qc.invalidateQueries({ queryKey: KEYS.pedidosDelDia(vars.fecha) })
       qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] }) // la hoja de ruta y «Pesar»
     },
