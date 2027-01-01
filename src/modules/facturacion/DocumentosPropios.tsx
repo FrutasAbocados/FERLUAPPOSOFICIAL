@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { FichaFiscalModal, type FichaPendiente } from './FichaFiscalModal'
 import { History, Loader2, Printer, Send } from 'lucide-react'
-import { imprimirDocumentos } from '@/modules/pedidos-wa/lib/exportacion/albaranA4Imprimir'
+import { useImprimir } from '@/modules/pedidos-wa/lib/exportacion/useImprimir'
 import type { AlbaranValorado } from '@/modules/pedidos-wa/lib/exportacion/albaranA4'
 import { nombrePdf, pdfDocumento } from '@/modules/pedidos-wa/lib/exportacion/documentoPdf'
 import { hoyMadrid, leerCantidad } from '@/modules/pedidos-wa/lib/nave'
+import { leerServido } from '@/modules/pedidos-wa/lib/servido'
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
@@ -37,14 +38,6 @@ const dia = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const coma = (v: number) => String(v).replace('.', ',')
 const redondo = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100
 const fallo = (title: string, e: unknown) => toast({ variant: 'error', title, description: errorMessage(e) })
-
-async function imprimir(id: string) {
-  try {
-    if (await imprimirDocumentos(async () => [(await detalleDocumento(id)).documento])) toast({ title: 'Pulsa «Imprimir» otra vez' })
-  } catch (e) {
-    fallo('No se pudo imprimir', e)
-  }
-}
 
 /** En el móvil abre «Compartir» con el PDF (WhatsApp, correo…); donde no se puede, lo descarga. */
 async function enviar(doc: AlbaranValorado) {
@@ -137,6 +130,7 @@ function Emitidos({ desde, hasta }: { desde: string; hasta: string }) {
 
 function DocumentoModal({ doc, onClose }: { doc: DocumentoPropio; onClose: () => void }) {
   const q = useDetalleDocumento(doc.id)
+  const impresora = useImprimir(async () => [(await detalleDocumento(doc.id)).documento])
   const [corrigiendo, setCorrigiendo] = useState(false)
   const [historia, setHistoria] = useState(false)
   const d = q.data
@@ -175,7 +169,7 @@ function DocumentoModal({ doc, onClose }: { doc: DocumentoPropio; onClose: () =>
               <Button variant="outline" onClick={() => setHistoria(true)}><History className="h-4 w-4" /> Historia</Button>
               {puede && <Button variant="outline" onClick={() => setCorrigiendo(true)}>Corregir o abonar</Button>}
               <Button variant="outline" onClick={() => void enviar(d.documento)}><Send className="h-4 w-4" /> Enviar PDF</Button>
-              <Button onClick={() => void imprimir(doc.id)}><Printer className="h-4 w-4" /> Imprimir</Button>
+              <Button disabled={impresora.cargando} onClick={() => void impresora.imprimir()}><Printer className="h-4 w-4" /> {impresora.listo ? 'Listo: abrir' : 'Imprimir'}</Button>
             </div>
           </>
         ))}
@@ -194,7 +188,9 @@ function Correccion({ doc, detalle, onHecho }: { doc: DocumentoPropio; detalle: 
   const ivas = [...new Set(detalle.lineas.map((l) => l.iva_pct))].sort((a, b) => a - b)
   const [iva, setIva] = useState(ivas[0] ?? 4)
 
-  const leidas = detalle.lineas.map((l) => ({ l, c: leerCantidad(valores[l.id].cantidad), p: leerCantidad(valores[l.id].precio) }))
+  // Lo que ya era una devolución sigue admitiendo su menos.
+  const leer = (l: DetalleDocumento['lineas'][number], t: string) => (l.cantidad < 0 ? leerServido(t) : leerCantidad(t))
+  const leidas = detalle.lineas.map((l) => ({ l, c: leer(l, valores[l.id].cantidad), p: leerCantidad(valores[l.id].precio) }))
   const cambios = leidas.filter(({ l, c, p }) => c !== l.cantidad || p !== l.precio)
   const mal = cambios.some(({ c, p }) => c === null || p === null)
   const conIva = (base: number, pct: number) => base + redondo((base * pct) / 100)
@@ -229,13 +225,13 @@ function Correccion({ doc, detalle, onHecho }: { doc: DocumentoPropio; detalle: 
         {detalle.lineas.map((l) => {
           const v = valores[l.id]
           const pon = (x: Partial<typeof v>) => setValores((prev) => ({ ...prev, [l.id]: { ...prev[l.id], ...x } }))
-          const borde = (a: string, b: number) => (leerCantidad(a) === null ? 'border-[var(--coral)]' : leerCantidad(a) !== b ? 'border-[var(--mint)]' : 'border-[var(--line)]')
+          const borde = (a: number | null, b: number) => (a === null ? 'border-[var(--coral)]' : a !== b ? 'border-[var(--mint)]' : 'border-[var(--line)]')
           return (
             <li key={l.id} className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] py-1.5">
               <span className="min-w-0 flex-1 basis-full text-sm sm:basis-36 text-[var(--ink)]">{l.producto}{l.albaran && <span className="block text-[10px] text-[var(--ink-mute)]">{l.albaran}</span>}</span>
-              <input inputMode="decimal" aria-label={`Cantidad correcta de ${l.producto}`} value={v.cantidad} onChange={(e) => pon({ cantidad: e.target.value })} className={cn(campo, borde(v.cantidad, l.cantidad))} />
+              <input inputMode="decimal" aria-label={`Cantidad correcta de ${l.producto}`} value={v.cantidad} onChange={(e) => pon({ cantidad: e.target.value })} className={cn(campo, borde(leer(l, v.cantidad), l.cantidad))} />
               <span className="text-xs text-[var(--ink-mute)]">{l.unidad} ×</span>
-              <input inputMode="decimal" aria-label={`Precio correcto de ${l.producto}`} value={v.precio} onChange={(e) => pon({ precio: e.target.value })} className={cn(campo, borde(v.precio, l.precio))} />
+              <input inputMode="decimal" aria-label={`Precio correcto de ${l.producto}`} value={v.precio} onChange={(e) => pon({ precio: e.target.value })} className={cn(campo, borde(leerCantidad(v.precio), l.precio))} />
               <span className="text-xs text-[var(--ink-mute)]">€</span>
             </li>
           )

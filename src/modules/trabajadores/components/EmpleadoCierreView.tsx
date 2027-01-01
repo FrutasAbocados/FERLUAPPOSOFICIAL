@@ -15,6 +15,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { euros } from '@/shared/lib/format'
 import { errorMessage } from '@/shared/lib/errors'
+import { confirm } from '@/shared/lib/confirm'
 import { toast } from '@/shared/lib/toast'
 import { FacturasPendientes } from '@/modules/cash/components/FacturasPendientes'
 import { ClienteBuscador } from '@/modules/cash/components/ClienteBuscador'
@@ -99,6 +100,12 @@ export function EmpleadoCierreView({ empleado }: { empleado: EmpleadoPropio }) {
       {mi.isLoading || pre.isLoading ? (
         <div className="flex items-center justify-center gap-2 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] p-12 text-sm text-[var(--color-ink-3)]">
           <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
+        </div>
+      ) : (mi.isError && mi.data === undefined) || (pre.isError && !pre.data) ? (
+        // Sin saber lo que ya había, enviar lo sustituiría: no se abre vacío.
+        <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] p-8 text-center text-sm text-[var(--color-ink)]">
+          No se ha podido cargar tu cierre. Mira la cobertura.
+          <Button type="button" onClick={() => { void mi.refetch(); void pre.refetch() }}>Reintentar</Button>
         </div>
       ) : yaRevisado ? (
         <RevisadoBanner fecha={fecha} setFecha={setFecha} />
@@ -295,6 +302,11 @@ function CierreForm({
       toast({ title: `Falta la forma de pago de ${sinElegir}`, description: repartos.filter((r) => !r.forma_pago).map((r) => r.contact_nombre).join(', '), variant: 'error' })
       return
     }
+    const fuera = [
+      ...(sinPesar.length ? [`Sin pesar: ${sinPesar.map((e) => e.contact_nombre).join(', ')}.`] : []),
+      ...(faltan.length ? [`Pesados y fuera del cierre: ${faltan.map((e) => e.contact_nombre).join(', ')}.`] : []),
+    ]
+    if (fuera.length && !await confirm({ title: '¿Enviar el cierre ya?', description: `${fuera.join('\n')}\nAl enviarlo no podrás tocar más estos pedidos.`, confirmLabel: 'Enviar', cancelLabel: 'Volver' })) return
     try {
       await enviar.mutateAsync({
         fecha,

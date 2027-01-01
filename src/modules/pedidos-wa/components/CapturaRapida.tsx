@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, Mic, MicOff, RotateCcw, Send, Undo2, UserPlus } from 'lucide-react'
 import { format } from 'date-fns'
 import { Button } from '@/shared/components/ui/button'
+import { confirm } from '@/shared/lib/confirm'
 import { toast } from '@/shared/lib/toast'
 import { errorMessage } from '@/shared/lib/errors'
 import { cn, getBusinessDate } from '@/shared/lib/utils'
@@ -252,6 +253,7 @@ export function CapturaRapida() {
   }, [guardar])
 
   const deshacer = async (g: Guardado) => {
+    if (!await confirm({ title: `¿Borrar el pedido de ${g.cliente}?`, description: `${g.lineas} líneas.`, confirmLabel: 'Borrar', cancelLabel: 'No' })) return
     try {
       await eliminar.mutateAsync({ id: g.id, fecha: g.fecha })
       setGuardados(arr => arr.filter(x => x.id !== g.id))
@@ -443,10 +445,10 @@ export function CapturaRapida() {
                 <button
                   type="button"
                   onClick={() => deshacer(g)}
-                  className="rounded-sm p-0.5 text-[var(--ink-mute)] opacity-0 hover:bg-[rgba(255,255,255,.04)] hover:text-[var(--coral)] group-hover:opacity-100"
-                  title="Deshacer"
+                  className="grid h-11 w-11 place-items-center rounded-sm text-[var(--ink-dim)] hover:bg-[rgba(255,255,255,.04)] hover:text-[var(--coral)]"
+                  aria-label={`Deshacer el pedido de ${g.cliente}`}
                 >
-                  <Undo2 className="h-3.5 w-3.5" />
+                  <Undo2 className="h-4 w-4" />
                 </button>
               </li>
             ))}

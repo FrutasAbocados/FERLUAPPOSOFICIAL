@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FunctionsFetchError } from '@supabase/supabase-js'
 import { supabase } from '@/shared/lib/supabase'
+import { useEmisionPropiaActiva } from './nave'
 import type { FotoPreparada } from './imagen'
 import type {
   ClientePedido,
@@ -461,6 +462,7 @@ export function useProcesarWhatsappPendientes() {
 }
 
 export function usePedidosDelDia(fecha: string) {
+  const esperaHolded = useEmisionPropiaActiva().data === false
   return useQuery({
     queryKey: KEYS.pedidosDelDia(fecha),
     queryFn: async (): Promise<Pedido[]> => {
@@ -491,8 +493,8 @@ export function usePedidosDelDia(fecha: string) {
       }
       return rows
     },
-    // Seguir también los reintentos del reconciliador mientras la vista está abierta.
-    refetchInterval: query => query.state.data?.some(p =>
+    // Seguir los reintentos del reconciliador con la vista abierta. Con emisión propia nada va a Holded: no hay qué esperar.
+    refetchInterval: query => esperaHolded && query.state.data?.some(p =>
       p.estado !== 'pendiente' && p.estado !== 'cancelado'
       && !p.holded_invoice_id && p.cliente?.tipo_factura === 'HOLDED'
       && !!p.cliente.holded_contact_id && !!p.cliente.holded_doc_type,
@@ -694,6 +696,7 @@ export type HoldedLastLog = {
 
 /** Último log Holded por pedido para una fecha concreta. Permite ver fallos en la UI. */
 export function useHoldedLastLogs(fecha: string, pedidoIds: string[], pedidos: Pedido[] = []) {
+  const esperaHolded = useEmisionPropiaActiva().data === false
   const stablePedidoIds = [...pedidoIds].sort()
   return useQuery({
     queryKey: [...KEYS.holdedLogs(fecha), stablePedidoIds] as const,
@@ -710,7 +713,7 @@ export function useHoldedLastLogs(fecha: string, pedidoIds: string[], pedidos: P
       return map
     },
     staleTime: 15_000,
-    refetchInterval: () => pedidos.some(p =>
+    refetchInterval: () => esperaHolded && pedidos.some(p =>
       p.estado !== 'pendiente' && p.estado !== 'cancelado'
       && !p.holded_invoice_id && p.cliente?.tipo_factura === 'HOLDED'
       && !!p.cliente.holded_contact_id && !!p.cliente.holded_doc_type,
@@ -797,6 +800,8 @@ type CrearPedidoInput = {
 }
 
 export function useCrearPedido() {
+  // Con emisión propia confirmar no manda nada a ningún sitio: el pedido nace confirmado.
+  const propia = useEmisionPropiaActiva().data === true
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: CrearPedidoInput): Promise<{ pedido_id: string }> => {
@@ -808,7 +813,7 @@ export function useCrearPedido() {
           texto_original: input.texto_original,
           notas_admin:    input.notas_admin,
           faltas:         input.faltas,
-          estado:         input.estado ?? 'pendiente',
+          estado:         input.estado ?? (propia ? 'confirmado' : 'pendiente'),
         })
         .select('id')
         .single()

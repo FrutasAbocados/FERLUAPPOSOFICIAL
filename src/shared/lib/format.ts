@@ -60,3 +60,13 @@ export const fmtDayNumber = (iso: string): string =>
 
 export const fmtWeekday = (iso: string): string =>
   format(parseISO(iso), 'EEEE', { locale: es })
+
+/** Importe escrito o pegado: `1.200,50 €`, `1200,5`, `1200.50` y `1.200` (mil doscientos). `null` si no se entiende. */
+export function leerImporte(texto: string): number | null {
+  let t = texto.replace(/[€\s]/g, '').replace(/^[−–—]/, '-')
+  if (t.includes(',')) {
+    if (t.includes('.') && !/^-?\d{1,3}(\.\d{3})+,\d*$/.test(t)) return null
+    t = t.replace(/\./g, '').replace(',', '.')
+  } else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : null
+}
