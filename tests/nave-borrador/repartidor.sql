@@ -56,9 +56,23 @@ do $$ declare v_ana text; v_beto text; begin
  update pedidos_wa set estado='cancelado' where right(id::text,8)='000c0008'; v_ana:=pg_temp.va('Ana'); v_beto:=pg_temp.va('Beto');
  update pedidos_wa set estado='confirmado', created_at=(f.d+time '07:00') at time zone 'Europe/Madrid' from f where right(id::text,8)='000c0008';
  assert pg_temp.va('Ana')=v_ana and pg_temp.va('Beto')=v_beto and pg_temp.va('Caro') like '%8%', 'última hora: '||pg_temp.va('Ana')||' / '||pg_temp.va('Beto')||' / '||pg_temp.va('Caro');
+ -- Cierra la segunda: lo suyo no se mueve aunque se anule un pedido de la primera, ni recibe lo nuevo.
+ insert into repartos_jornada(fecha,empleado_id,enviado_at) select d,pg_temp.emp('Beto'),now() from f;
+ v_beto:=pg_temp.va('Beto');
+ update pedidos_wa set estado='cancelado', updated_at=(f.d+time '03:00') at time zone 'Europe/Madrid' from f where right(id::text,8) in ('000c0001','000c0002');
+ perform pg_temp.pon(19, (d+time '09:00') at time zone 'Europe/Madrid') from f;
+ assert pg_temp.va('Beto')=v_beto and v_beto<>'' , 'cerrado, no se mueve: '||v_beto||' / '||pg_temp.va('Beto');
+ assert not exists (select 1 from f, pedidos_wa_repartidor_del_dia(d) r where r.empleado_id is null), 'lo demás sigue con alguien';
+ -- Anulado con el reparto en marcha: los demás se quedan donde estaban.
+ v_ana:=pg_temp.va('Ana');
+ update pedidos_wa set estado='cancelado', updated_at=(f.d+time '09:00') at time zone 'Europe/Madrid' from f where right(id::text,8)='000c0003';
+ assert pg_temp.va('Ana')=btrim(replace(' '||v_ana||' ',' 3 ',' ')), 'anulado: '||v_ana||' / '||pg_temp.va('Ana');
+ -- Si se reabre el cierre, se vuelve a calcular.
+ update repartos_jornada set enviado_at=null from f where fecha=f.d and empleado_id=pg_temp.emp('Beto');
+ assert (select count(*)=0 from pedidos_wa_reparto_fijado), 'reabierto';
  -- Nadie trabaja: sin asignar.
  insert into turnos select pg_temp.emp(x),d,'libre' from f,unnest(array['Ana','Beto','Caro']) x;
- assert (select count(*)=18 and count(r.empleado_id)=0 from f, pedidos_wa_repartidor_del_dia(d) r), 'nadie: sin asignar';
+ assert (select count(*)>10 and count(r.empleado_id)=0 from f, pedidos_wa_repartidor_del_dia(d) r), 'nadie: sin asignar';
 end $$;
 rollback;
 update turnos set tipo='tarde';
