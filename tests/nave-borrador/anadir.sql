@@ -41,7 +41,7 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  assert pg_temp.err4('select pedidos_wa_nave_catalogo()') like '%sin permiso%';
 end $$;
 -- Lo marcado como «Falta» no va en el papel y queda apuntado al cliente; si al final se sirve, se borra.
-do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=date '2027-01-02'; v uuid; r jsonb; a uuid; b uuid; begin
+do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=date '2027-01-02'; v uuid; r jsonb; a uuid; b uuid; z uuid; begin
  perform set_config('test.uid','00000000-0000-0000-0000-00000000000a',false);
  insert into pedidos_wa(cliente_id,fecha,estado) values (c,h-1,'confirmado') returning id into v;
  insert into pedidos_wa_lineas(pedido_id,orden,cantidad,unidad,producto_normalizado,producto_raw,precio) values (v,1,8,'unidad','Limon','x',2) returning id into a;
@@ -57,6 +57,24 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=date '2027
  assert (select count(*)=1 and min(descripcion)='Debemos 8 ud Limon' from incidencias where origen_pedido_id=v);
  perform pedidos_wa_nave_guardar(v,jsonb_build_array(jsonb_build_object('id',a,'cantidad',8),jsonb_build_object('id',b,'cantidad',2)),2);
  assert not exists (select 1 from incidencias where origen_pedido_id=v), 'servido: se borra';
+ -- A medias: por unidades se apunta la diferencia; al peso o con decimales, no.
+ perform pedidos_wa_nave_guardar(v,jsonb_build_array(jsonb_build_object('id',a,'cantidad',5),jsonb_build_object('id',b,'cantidad',1)),3);
+ assert (select descripcion='Debemos 3 ud Limon' from incidencias where origen_pedido_id=v), coalesce((select descripcion from incidencias where origen_pedido_id=v),'nada')||' '||pedidos_wa_nave_medida('Limon','unidad');
+ perform pedidos_wa_nave_guardar(v,jsonb_build_array(jsonb_build_object('id',a,'cantidad',7.5),jsonb_build_object('id',b,'cantidad',1)),4);
+ assert not exists (select 1 from incidencias where origen_pedido_id=v), 'con decimales es peso';
+ -- El papel lleva el lote del registro; sin compra de 15 días va en blanco y avisa una sola vez.
+ delete from notificaciones where tipo='sin_lote';
+ insert into pedidos_wa_compras(id,proveedor_nombre,fecha,num_factura) values ('00000000-0000-0000-0000-0000000000e9','P',h-40,'VIEJA');
+ insert into pedidos_wa_compras_lineas(compra_id,orden,descripcion,unidad,cantidad,importe,lote) values ('00000000-0000-0000-0000-0000000000e9',1,'Producto ZQ','unidad',100,50,'L-VIEJO');
+ insert into pedidos_wa_lineas(pedido_id,orden,cantidad,unidad,producto_normalizado,producto_raw,precio) values (v,3,2,'unidad','Producto ZQ','x',2) returning id into z;
+ r:=pedidos_wa_nave_guardar(v,(select jsonb_agg(jsonb_build_object('id',id,'cantidad',cantidad,'precio',2)) from pedidos_wa_lineas where pedido_id=v),5);
+ assert (select l->>'lote' is null from jsonb_array_elements(r->'lineas') l where l->>'id'=z::text), 'viejo: en blanco '||r::text;
+ assert (select count(*)=1 from notificaciones where tipo='sin_lote' and payload->'productos' ? 'Producto ZQ'), 'avisa';
+ insert into pedidos_wa_compras(id,proveedor_nombre,fecha,num_factura) values ('00000000-0000-0000-0000-0000000000ea','P',h-2,'NUEVA');
+ insert into pedidos_wa_compras_lineas(compra_id,orden,descripcion,unidad,cantidad,importe,lote) values ('00000000-0000-0000-0000-0000000000ea',1,'Producto ZQ','unidad',100,50,'L-BUENO');
+ r:=pedidos_wa_nave_guardar(v,(select jsonb_agg(jsonb_build_object('id',id,'cantidad',case when id=z then 1 else cantidad end,'precio',2)) from pedidos_wa_lineas where pedido_id=v),6);
+ assert (select l->>'lote'='L-BUENO' from jsonb_array_elements(r->'lineas') l where l->>'id'=z::text), r::text;
+ assert (select count(*)=1 from notificaciones where tipo='sin_lote' and payload->'productos' ? 'Producto ZQ'), 'una vez';
 end $$;
 reset test.uid;
 -- Supabase rechaza desde la app los UPDATE y DELETE sin WHERE; aquí no salta solo, así que se busca en el código.
