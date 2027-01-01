@@ -37,6 +37,7 @@
   - Papel: sale quien reparte ese día, no el de la ficha; lo marcado como «Falta» no se imprime y queda como incidencia del cliente («Debemos…»), que se borra si al final se sirve. Lo pedido por manojos se cuenta aunque la ficha diga KG.
   - Artículo del papel: «aguacate terreno» y «cherry tricolor» salen con su nombre (antes, Trops e Imperial); el aguacate conserva el último precio de cada cliente con `precio_como`. Si al rellenar `pedidos_wa_productos_holded` se cambia el nombre de un artículo, poner ahí el anterior.
   - **Lote y faltas a medias (1-ene, Luis):** el papel lleva el lote del registro de ventas (`pedidos_wa_nave_poner_lotes`, mismas trazas de 15 días); sin compra, en blanco y aviso `sin_lote` (uno por producto y semana). Lo servido de menos en unidades enteras se apunta en la incidencia del pedido; al peso, no. Migraciones 20270101123411 y 20270101123416.
+  - Ruta enseña a administración el valor aproximado del reparto y de cada repartidor (precio del cliente × peso habitual, IVA 4 %; lo pesado, con su importe real). Solo orienta.
   - Marcha atrás: interruptor a `false`.
   - PENDIENTE: ver la primera factura real F2027-00001 en papel, en Cobros y en Manager; un iPhone y la impresora reales; borrar las llaves temporales; saber si la base tiene copias automáticas del proveedor.
 - **31-12, tarde (Claude, encargo de Luis: pulir recorridos) · Pantallas de administración más simples. PUBLICADO (PR #23).**

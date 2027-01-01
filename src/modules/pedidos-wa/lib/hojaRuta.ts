@@ -66,3 +66,21 @@ export function leerHora(texto: string): string | null {
   if (!m || Number(m[1]) > 23 || Number(m[2] ?? 0) > 59) return null
   return `${Number(m[1])}:${m[2] ?? '00'}`
 }
+
+type PedidoValorable = {
+  sin_factura?: string | null
+  total?: number | null
+  lineas: { producto: string; cantidad: number; unidad: string; gratis?: boolean; precio?: number | null; servido?: number | null; habitual?: { normal: number | null } | null }[]
+}
+
+/** Lo que suele traer cada caja, saco o pieza, en la medida en que se cobra. Los huevos van por docenas. */
+function porBulto(l: PedidoValorable['lineas'][number]): number {
+  if (l.habitual?.normal) return Number(l.habitual.normal)
+  if (/huevo/i.test(l.producto)) return l.unidad === 'caja' ? 30 : l.unidad === 'carton' ? 2.5 : 1
+  return 1
+}
+
+/** Orientación de lo que se facturará, con IVA (4 %, el de casi todo). Lo ya pesado cuenta con su importe real y lo que va sin factura no suma. */
+export function importeAprox(pedidos: PedidoValorable[]): number {
+  return pedidos.filter((p) => !p.sin_factura).reduce((t, p) => t + (p.total ?? p.lineas.reduce((s, l) => s + (l.gratis ? 0 : (l.precio ?? 0) * (l.servido ?? l.cantidad * porBulto(l))), 0) * 1.04), 0)
+}
