@@ -67,6 +67,10 @@ do $$ declare v_ana text; v_beto text; begin
  v_ana:=pg_temp.va('Ana');
  update pedidos_wa set estado='cancelado', updated_at=(f.d+time '09:00') at time zone 'Europe/Madrid' from f where right(id::text,8)='000c0003';
  assert pg_temp.va('Ana')=btrim(replace(' '||v_ana||' ',' 3 ',' ')), 'anulado: '||v_ana||' / '||pg_temp.va('Ana');
+ -- Dos cierres suyos ese día: borrar uno no suelta lo del otro.
+ insert into repartos_jornada(id,fecha,empleado_id,enviado_at) select '00000000-0000-0000-0000-0000000000d2',d,pg_temp.emp('Beto'),now() from f;
+ delete from repartos_jornada where id='00000000-0000-0000-0000-0000000000d2';
+ assert pg_temp.va('Beto')=v_beto and exists (select 1 from pedidos_wa_reparto_fijado), 'queda el otro cierre';
  -- Si se reabre el cierre, se vuelve a calcular.
  update repartos_jornada set enviado_at=null from f where fecha=f.d and empleado_id=pg_temp.emp('Beto');
  assert (select count(*)=0 from pedidos_wa_reparto_fijado), 'reabierto';

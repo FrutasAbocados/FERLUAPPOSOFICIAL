@@ -239,6 +239,7 @@ export function useCrearJornada() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['repartos'] })
+      qc.invalidateQueries({ queryKey: ['facturacion', 'propios'] })
     },
   })
 }
@@ -261,6 +262,7 @@ export function useActualizarJornada() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['repartos'] })
+      qc.invalidateQueries({ queryKey: ['facturacion', 'propios'] })
     },
   })
 }
@@ -275,6 +277,7 @@ export function useBorrarJornada() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['repartos'] })
+      qc.invalidateQueries({ queryKey: ['facturacion', 'propios'] })
     },
   })
 }
@@ -327,6 +330,7 @@ export function useRevisarCierre() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['repartos'] })
+      qc.invalidateQueries({ queryKey: ['facturacion', 'propios'] })
       qc.invalidateQueries({ queryKey: ['cobros'] })
     },
   })
@@ -463,6 +467,7 @@ export function useGuardarLineas() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['repartos'] })
+      qc.invalidateQueries({ queryKey: ['facturacion', 'propios'] })
       qc.invalidateQueries({ queryKey: ['incidencias', 'lista'] })
     },
   })
@@ -487,6 +492,7 @@ export function useGuardarGastos() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['repartos'] })
+      qc.invalidateQueries({ queryKey: ['facturacion', 'propios'] })
     },
   })
 }
