@@ -466,7 +466,7 @@ export function AppShell() {
         <BotonEnsayo userId={profile?.id} />
         {esEquipo && <EmpleadoNav />}
 
-        <div className="w-full max-w-full flex-1 overflow-y-auto overflow-x-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+        <div className="relative w-full max-w-full flex-1 overflow-y-auto overflow-x-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
           <ConConexion><Outlet key={location.pathname} /></ConConexion>
         </div>
 

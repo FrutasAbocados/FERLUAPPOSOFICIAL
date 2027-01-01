@@ -19,7 +19,7 @@ export function SelectorRepartidor({ pedido, fecha, corto = false }: { pedido: N
   const asignar = useAsignarRepartidor(fecha)
   const actual = pedido.repartidor_manual ? pedido.repartidor_id ?? '' : ''
   return (
-    <label className="flex min-w-0 items-center gap-2 whitespace-nowrap text-xs text-[var(--ink-mute)]">
+    <label className="relative flex min-w-0 items-center gap-2 whitespace-nowrap text-xs text-[var(--ink-mute)]">
       <span className={corto ? 'sr-only' : ''}>Lo lleva</span>
       <select
         value={actual}
