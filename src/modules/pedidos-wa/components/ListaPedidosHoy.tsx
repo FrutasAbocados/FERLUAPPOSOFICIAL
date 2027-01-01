@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { addDays, format } from 'date-fns'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { addDays, format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import {
   AlertCircle,
@@ -50,7 +50,9 @@ import {
   type SubirPedidoDryRun,
 } from '../lib/queries'
 import { euros } from '@/shared/lib/format'
-import { useCatalogoNave, useEmisionPropiaActiva } from '../lib/nave'
+import { useAuth } from '@/shared/auth/useAuth'
+import { useCatalogoNave, useEmisionPropiaActiva, useNave } from '../lib/nave'
+import { PrecioLinea } from './PrecioLinea'
 import { palabrasSinEntender } from '../lib/parser/dudas'
 import { BadgeMetodo } from './BadgeMetodo'
 
@@ -752,6 +754,10 @@ function LineasEditor({ pedido, fecha }: { pedido: Pedido; fecha: string }) {
   const lineas = pedido.lineas ?? []
   const [agregando, setAgregando] = useState(false)
   const agregar = useAgregarLineaPedido()
+  const rol = useAuth().profile?.role
+  const fechaReparto = format(addDays(parseISO(fecha), 1), 'yyyy-MM-dd')
+  const nave = useNave(rol === 'admin_full' || rol === 'admin_op' ? fechaReparto : '').data?.find((p) => p.id === pedido.id)
+  const lineasNave = new Map(nave?.lineas.map((l) => [l.id, l]))
 
   return (
     <div className="space-y-1">
@@ -761,7 +767,7 @@ function LineasEditor({ pedido, fecha }: { pedido: Pedido; fecha: string }) {
       {lineas.length > 0 && (
         <ul className="space-y-1 text-sm">
           {lineas.map(l => (
-            <LineaRow key={l.id} linea={l} fecha={fecha} />
+            <LineaRow key={l.id} linea={l} fecha={fecha} precio={nave && lineasNave.get(l.id) && <PrecioLinea pedido={nave} linea={lineasNave.get(l.id)!} fechaReparto={fechaReparto} />} />
           ))}
         </ul>
       )}
@@ -793,7 +799,7 @@ function LineasEditor({ pedido, fecha }: { pedido: Pedido; fecha: string }) {
   )
 }
 
-function LineaRow({ linea, fecha }: { linea: LineaPedidoDB; fecha: string }) {
+function LineaRow({ linea, fecha, precio }: { linea: LineaPedidoDB; fecha: string; precio?: ReactNode }) {
   const [editando, setEditando] = useState(false)
   const dict = useDiccionario().data
   const dudas = dict && linea.metodo === 'regex' ? palabrasSinEntender(linea.producto_raw, linea.producto_normalizado, dict) : []
@@ -869,6 +875,7 @@ function LineaRow({ linea, fecha }: { linea: LineaPedidoDB; fecha: string }) {
         )}
         <BadgeMetodo metodo={linea.metodo} />
       </button>
+      {precio}
       <button
         type="button"
         onClick={onEliminar}

@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, ChevronDown, Loader2, Lock, Pencil, Plus, Printer, Scale, Trash2, TriangleAlert, X } from 'lucide-react'
 import { MOTIVOS_SIN_FACTURA, useMarcarSinFactura, type MotivoSinFactura } from '@/modules/facturacion/lib/documentos-queries'
@@ -22,6 +22,7 @@ import {
   documentosDelPedido,
   hoyMadrid,
   PAPEL,
+  precioAlMomento,
   revisarPrecios,
   useCambiarLinea,
   useCambiarPapel,
@@ -30,6 +31,7 @@ import {
   useGuardarAviso,
   useGuardarNave,
   useNave,
+  usePonerPrecio,
   type LineaServida,
   type NaveLinea,
   type NavePedido,
@@ -380,6 +382,25 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
     guardarPesos(`${clave}:precio`, pedido.veces, { ...leerPesos(`${clave}:precio`, pedido.veces), [id]: v })
     setPrecios((x) => ({ ...x, [id]: v }))
   }
+  const quitarPrecio = (id: string) => {
+    const sin = (x: Record<string, string>) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== id))
+    guardarPesos(`${clave}:precio`, pedido.veces, sin(leerPesos(`${clave}:precio`, pedido.veces)))
+    setPrecios(sin)
+  }
+  // Administración, antes de pesar: el precio se guarda al salir de la casilla, sin esperar a confirmar.
+  const alMomento = esAdmin && precioAlMomento(pedido)
+  const ponerEnPedido = usePonerPrecio(fecha)
+  const enCamino = useRef<Promise<unknown>>(Promise.resolve())
+  function guardarPrecio(l: NaveLinea) {
+    const escrito = precioNuevo(l)
+    const precio = escrito === null ? null : leerCantidad(escrito)
+    if (!alMomento || precio === null) return
+    if (precio === 0) { toast({ title: `${l.producto} a 0 €`, description: 'Un precio a cero se guarda al confirmar el pedido.' }); return }
+    enCamino.current = ponerEnPedido.mutateAsync({ lineaId: l.id, precio }).then(
+      () => { quitarPrecio(l.id); toast({ variant: 'success', title: `${l.producto}: ${fmtPrecio(precio)} €, guardado` }) },
+      (e) => toast({ variant: 'error', title: `El precio de ${l.producto} no se ha guardado`, description: esDeRed(e) ? 'No hay conexión. Sigue escrito solo en este aparato.' : errorMessage(e) }),
+    )
+  }
   const olvidar = () => { guardarPesos(clave, 0, null); guardarPesos(`${clave}:precio`, 0, null) }
   const [revisando, setRevisando] = useState(false)
   const [anadiendo, setAnadiendo] = useState(false)
@@ -426,6 +447,7 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
   }
 
   async function confirmar() {
+    await enCamino.current
     if (pendientes.length) {
       irAlSiguiente()
       toast({ variant: 'error', title: `Faltan ${pendientes.length} productos`, description: 'Pon el peso o pulsa «Falta».' })
@@ -512,6 +534,11 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
               <div className="text-[11px] tabular-nums text-[var(--ink-mute)]">
                 {devuelve ? <b className="text-[var(--amber)]">Devolución: se descuenta</b> : <>{l.anadida ? 'Añadido' : 'Pedido'}: {fmtCant(l.cantidad)} {l.unidad.replace('_', ' ')}{l.notas ? ` · ${l.notas}` : ''}</>}
                 {flojo && <b className="flex items-center gap-1 text-[var(--amber)]"><TriangleAlert className="h-3 w-3" />Revisa el precio</b>}
+                {alMomento && precioNuevo(l) !== null && (
+                  <button type="button" onClick={() => guardarPrecio(l)} disabled={ponerEnPedido.isPending} className="block min-h-8 text-left font-semibold text-[var(--amber)] disabled:opacity-50">
+                    {ponerEnPedido.isPending ? 'Guardando el precio' : 'Precio sin guardar: toca aquí'}
+                  </button>
+                )}
               </div>
             </div>
             {/* El precio se escribe en la misma fila, igual que el peso. */}
@@ -528,11 +555,11 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
                   value={precios[l.id] ?? fmtPrecio(l.precio)}
                   onFocus={(e) => e.target.select()}
                   onBlur={() => {
-                    if (precios[l.id] === undefined || precios[l.id].trim()) return
-                    const sin = (x: Record<string, string>) => Object.fromEntries(Object.entries(x).filter(([id]) => id !== l.id))
-                    guardarPesos(`${clave}:precio`, pedido.veces, sin(leerPesos(`${clave}:precio`, pedido.veces)))
-                    setPrecios(sin(precios))
+                    if (precios[l.id] === undefined) return
+                    if (precios[l.id].trim()) guardarPrecio(l)
+                    else quitarPrecio(l.id)
                   }}
+                  onKeyDown={(e) => { if (alMomento && e.key === 'Enter') e.currentTarget.blur() }}
                   onChange={(e) => ponerPrecio(l.id, e.target.value)}
                   className={`h-full w-full min-w-0 rounded-md bg-transparent pl-1 text-right text-base tabular-nums ${falta ? 'text-[var(--ink-mute)] line-through' : flojo ? 'text-[var(--amber)]' : 'text-[var(--ink)]'}`}
                 />

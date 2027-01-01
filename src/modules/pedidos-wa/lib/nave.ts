@@ -141,6 +141,25 @@ export async function revisarPrecios(pedidoId: string, lineas: { id: string; pre
   } catch { return {} }
 }
 
+/** Antes de pesar, el precio que pone administración queda en el pedido al momento. Después va con «Confirmar», que rehace el papel. */
+export const precioAlMomento = (p: NavePedido) => !p.guardado_at && !p.documento && !p.pendiente
+
+export function usePonerPrecio(fechaReparto: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (input: { lineaId: string; precio: number }) => {
+      const { data, error } = await conRed((corte) => supabase.from('pedidos_wa_lineas').update({ precio_puesto: input.precio }).eq('id', input.lineaId).select('id').abortSignal(corte), 8000)
+      if (error) throw error
+      if (!data?.length) throw new Error('El pedido ha cambiado: míralo otra vez.')
+    },
+    onSuccess: (_d, { lineaId, precio }) => {
+      qc.setQueryData(naveKey(fechaReparto), (ps: NavePedido[] | undefined) => ps?.map((p) => ({ ...p, lineas: p.lineas.map((l) => (l.id === lineaId ? { ...l, precio, precio_flojo: null } : l)) })))
+      void qc.invalidateQueries({ queryKey: ['pedidos-wa', 'nave'] })
+    },
+  })
+}
+
 export function useGuardarNave(fechaReparto: string) {
   const qc = useQueryClient()
   return useMutation({
