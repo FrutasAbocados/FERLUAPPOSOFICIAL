@@ -97,9 +97,9 @@ export function EmpleadoCierreView({ empleado }: { empleado: EmpleadoPropio }) {
         </div>
       </header>
 
-      {mi.isLoading || pre.isLoading ? (
+      {mi.isPending || pre.isPending ? (
         <div className="flex items-center justify-center gap-2 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] p-12 text-sm text-[var(--color-ink-3)]">
-          <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
+          <Loader2 className="h-4 w-4 animate-spin" /> {mi.isPaused || pre.isPaused ? 'Sin cobertura: tu cierre se abre en cuanto haya señal' : 'Cargando…'}
         </div>
       ) : (mi.isError && mi.data === undefined) || (pre.isError && !pre.data) ? (
         // Sin saber lo que ya había, enviar lo sustituiría: no se abre vacío.

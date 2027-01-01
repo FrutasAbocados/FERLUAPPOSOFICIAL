@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { CheckCircle2, ChevronDown, ChevronRight, GripVertical, Loader2, Printer, ShoppingCart, TriangleAlert, Truck } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, GripVertical, Loader2, Pencil, Printer, ShoppingCart, TriangleAlert, Truck } from 'lucide-react'
 import { useAuth } from '@/shared/auth/useAuth'
 import { errorMessage } from '@/shared/lib/errors'
 import { toast } from '@/shared/lib/toast'
@@ -61,7 +61,7 @@ function RutaRepartidor() {
                 <Resumen ruta={mia} />
                 <BotonRuta key={clave([mia], fecha)} rutas={[mia]} generales={generales} fecha={fecha} grande />
               </div>
-              {mia.paradas.map((p) => <Parada key={p.id} pedido={p} onAbrir={() => abrir(p)} />)}
+              {mia.paradas.map((p, i) => <Parada key={p.id} pedido={p} n={i + 1} ultima={i === mia.paradas.length - 1} onAbrir={() => abrir(p)} />)}
             </div>
           ) : (
             <p className="ao-panel px-3 py-4 text-sm text-[var(--ink-dim)]">
@@ -71,7 +71,7 @@ function RutaRepartidor() {
           <TareasNave fecha={fecha} esAdmin={false} soloDe={yo} />
           {otras.map((r) => (
             <Plegable key={r.id ?? ''} titulo={r.nombre} resumen={paradas(r)} abierto={abiertas[r.id ?? ''] ?? false} onToggle={() => setAbiertas((x) => ({ ...x, [r.id ?? '']: !x[r.id ?? ''] }))}>
-              {r.paradas.map((p) => <Parada key={p.id} pedido={p} onAbrir={() => abrir(p)} />)}
+              {r.paradas.map((p, i) => <Parada key={p.id} pedido={p} n={i + 1} ultima={i === r.paradas.length - 1} onAbrir={() => abrir(p)} />)}
             </Plegable>
           ))}
         </>
@@ -89,8 +89,34 @@ function Resumen({ ruta }: { ruta: RutaPersona }) {
   return (
     <div className="min-w-0 flex-1">
       <p className="text-base font-semibold tabular-nums text-[var(--ink)]">{paradas(ruta)}, de {p[0].horario} a {p[p.length - 1].horario}</p>
-      <p className="text-xs text-[var(--ink-mute)]">{p.some((x) => x.horario_aprox) ? 'Horas aproximadas. ' : ''}{p.filter(preparado).length} de {p.filter((x) => !x.aparte).length} preparados</p>
+      <Avance paradas={p} />
+      {p.some((x) => x.horario_aprox) && <p className="mt-1 text-xs text-[var(--ink-mute)]">Las horas son aproximadas</p>}
     </div>
+  )
+}
+
+/** Lo que ya está pesado. No dice si se ha entregado: eso la app no lo sabe. */
+function Avance({ paradas }: { paradas: NavePedido[] }) {
+  const total = paradas.filter((p) => !p.aparte).length
+  const hechos = paradas.filter((p) => !p.aparte && preparado(p)).length
+  if (!total) return null
+  return (
+    <span className="mt-1 flex min-w-0 items-center gap-2">
+      <span aria-hidden className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-[var(--line)]"><span className="block h-full rounded-full bg-[var(--mint)] transition-[width]" style={{ width: `${(hechos / total) * 100}%` }} /></span>
+      <span className="shrink-0 text-xs font-semibold tabular-nums text-[var(--ink-dim)]">{hechos} de {total} pesados</span>
+    </span>
+  )
+}
+
+/** La línea que une las paradas: número, o el visto cuando está pesada. */
+function Paso({ n, hecho, ultima }: { n: number; hecho: boolean; ultima: boolean }) {
+  return (
+    <span aria-hidden className="relative flex w-7 shrink-0 justify-center self-stretch">
+      {!ultima && <span className="absolute -bottom-7 top-3 w-px bg-[var(--line-2)]" />}
+      <span className={`relative grid h-7 w-7 place-items-center rounded-full text-xs font-bold tabular-nums ${hecho ? 'bg-[var(--mint)] text-black' : 'border border-[var(--line-2)] bg-[var(--bg-2)] text-[var(--ink-dim)]'}`}>
+        {hecho ? <Check className="h-4 w-4" strokeWidth={3} /> : n}
+      </span>
+    </span>
   )
 }
 
@@ -108,23 +134,24 @@ function Plegable({ titulo, resumen, abierto, onToggle, children }: { titulo: st
 }
 
 function Avisos({ pedido }: { pedido: NavePedido }) {
+  if (!pedido.notas && !pedido.faltas) return null
   return (
-    <>
-      {pedido.notas && <span className="mt-1 flex items-start gap-1.5 whitespace-pre-line text-sm font-semibold text-[var(--amber)]"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />{pedido.notas}</span>}
-      {pedido.faltas && <span className="mt-1 flex items-start gap-1.5 text-sm text-[var(--ink)]"><ShoppingCart className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-mute)]" /><span><b>Comprar:</b> {pedido.faltas}</span></span>}
-    </>
+    <span className="mt-1.5 flex flex-wrap gap-1.5">
+      {pedido.notas && <span className="inline-flex items-start gap-1.5 whitespace-pre-line rounded-md bg-[var(--amber)]/12 px-2 py-1 text-sm font-semibold text-[var(--amber)]"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />{pedido.notas}</span>}
+      {pedido.faltas && <span className="inline-flex items-start gap-1.5 rounded-md bg-[var(--line)] px-2 py-1 text-sm text-[var(--ink)]"><ShoppingCart className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-dim)]" /><span><b>Comprar</b> {pedido.faltas}</span></span>}
+    </span>
   )
 }
 
-function Parada({ pedido, onAbrir }: { pedido: NavePedido; onAbrir: () => void }) {
+function Parada({ pedido, n, ultima, onAbrir }: { pedido: NavePedido; n: number; ultima: boolean; onAbrir: () => void }) {
   const papel = papelRuta(pedido)
   return (
     <button type="button" onClick={onAbrir} className="flex w-full items-start gap-3 border-t border-[var(--line)] px-3 py-3 text-left">
-      <span className="w-12 shrink-0 text-lg font-bold leading-6 tabular-nums text-[var(--mint)]">{pedido.horario}</span>
+      <Paso n={n} hecho={preparado(pedido)} ultima={ultima} />
       <span className="min-w-0 flex-1">
-        <span className="flex items-start gap-2">
-          <b className="min-w-0 flex-1 text-base leading-6 text-[var(--ink)]">{pedido.cliente}</b>
-          {preparado(pedido) && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold leading-6 text-[var(--mint)]"><CheckCircle2 className="h-4 w-4" /> Preparado</span>}
+        <span className="flex items-baseline gap-2">
+          <b className="min-w-0 flex-1 text-lg leading-7 text-[var(--ink)]">{pedido.cliente}</b>
+          <span className={`shrink-0 text-lg font-bold leading-7 tabular-nums ${pedido.horario_aprox ? 'text-[var(--ink-dim)]' : 'text-[var(--mint)]'}`}>{pedido.horario}</span>
         </span>
         <span className="block text-sm leading-5 text-[var(--ink-dim)]">{pedido.lineas.map(lineaRuta).join(', ')}</span>
         {papel && <span className="block text-xs text-[var(--ink-mute)]">{papel}</span>}
@@ -172,7 +199,7 @@ export function HojaRutaDia() {
           Reparto del
           <input type="date" value={fecha} onChange={(e) => { if (e.target.value) setFecha(e.target.value) }} className="h-10 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]" />
         </label>
-        {esAdmin && rutas.some((r) => r.paradas.length) && <TodoElReparto pedidos={rutas.flatMap((r) => r.paradas)} fecha={fecha} />}
+        {esAdmin && rutas.some((r) => r.paradas.some((p) => !p.cerrado)) && <TodoElReparto pedidos={rutas.flatMap((r) => r.paradas).filter((p) => !p.cerrado)} fecha={fecha} />}
         <span className="ml-auto"><BotonRuta key={clave(rutas, fecha)} rutas={rutas} generales={generales} fecha={fecha} texto="Imprimir todas" grande /></span>
       </div>
       {cargando ? (
@@ -182,7 +209,7 @@ export function HojaRutaDia() {
       ) : !rutas.some((r) => r.paradas.length) ? (
         <p className="text-sm text-[var(--ink-dim)]">Todavía no hay pedidos para ese reparto. Al meterlos se colocan solos aquí.</p>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+        <div className={`grid grid-cols-1 items-start gap-3 ${rutas.filter((r) => r.paradas.length).length > 1 ? 'xl:grid-cols-2' : ''}`}>
           {rutas.filter((r) => r.paradas.length).map((r) => <RutaEditable key={r.id ?? ''} ruta={r} generales={generales} fecha={fecha} editable={esAdmin} />)}
         </div>
       )}
@@ -207,8 +234,10 @@ function RutaEditable({ ruta, generales, fecha, editable }: { ruta: RutaPersona;
   return (
     <section className="ao-panel" style={{ overflow: 'clip' }}>
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-        <h3 className="text-base font-bold text-[var(--ink)]">{ruta.nombre}</h3>
-        <span className="text-xs tabular-nums text-[var(--ink-mute)]">{paradas(ruta)}</span>
+        <div className="min-w-44 flex-1">
+          <h3 className="truncate text-lg font-bold leading-6 text-[var(--ink)]">{ruta.nombre} <span className="text-sm font-normal tabular-nums text-[var(--ink-mute)]">{paradas(ruta)}</span></h3>
+          <div className="max-w-80"><Avance paradas={ruta.paradas} /></div>
+        </div>
         <span className="ml-auto flex gap-2">
           {puede && ruta.paradas.some((p) => p.orden_manual) && (
             <button type="button" disabled={cambiar.isPending} onClick={() => cambiar.mutate({ pedidos: ids, cambio: { override_orden: null } }, fallo('No se cambió'))}
@@ -219,19 +248,20 @@ function RutaEditable({ ruta, generales, fecha, editable }: { ruta: RutaPersona;
       </div>
       <DndContext sensors={sensores} collisionDetection={closestCenter} onDragEnd={soltar}>
         <SortableContext items={lista.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-          {lista.map((p) => <ParadaEditable key={p.id} pedido={p} fecha={fecha} editable={editable} arrastra={puede} />)}
+          {lista.map((p, i) => <ParadaEditable key={p.id} pedido={p} n={i + 1} ultima={i === lista.length - 1} fecha={fecha} editable={editable} arrastra={puede} />)}
         </SortableContext>
       </DndContext>
     </section>
   )
 }
 
-const CAMPO = 'h-9 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]'
+const CAMPO = 'h-9 w-full min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]'
 
-function ParadaEditable({ pedido, fecha, editable, arrastra }: { pedido: NavePedido; fecha: string; editable: boolean; arrastra: boolean }) {
+function ParadaEditable({ pedido, n, ultima, fecha, editable, arrastra }: { pedido: NavePedido; n: number; ultima: boolean; fecha: string; editable: boolean; arrastra: boolean }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: pedido.id, disabled: !arrastra })
   const cambiar = useCambiarParadas(fecha)
   const aviso = useGuardarAviso(fecha)
+  const [abierta, setAbierta] = useState(false)
   const estilo: CSSProperties = { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }
   const papel = papelRuta(pedido)
   function guardarHora(e: { target: HTMLInputElement }) {
@@ -244,24 +274,29 @@ function ParadaEditable({ pedido, fecha, editable, arrastra }: { pedido: NavePed
     } else cambiar.mutate({ pedidos: [pedido.id], cambio: { override_horario: hora } }, fallo('No se guardó la hora'))
   }
   return (
-    <div ref={setNodeRef} style={estilo} className="flex items-start gap-2 border-t border-[var(--line)] bg-[var(--surface)] px-2 py-2">
+    <div ref={setNodeRef} style={estilo} className="flex items-start gap-2 border-t border-[var(--line)] bg-[var(--surface)] px-2 py-2.5">
       {arrastra && (
-        <button type="button" {...attributes} {...listeners} aria-label={`Mover ${pedido.cliente}`} className="grid h-9 w-7 shrink-0 cursor-grab touch-none place-items-center text-[var(--ink-mute)]"><GripVertical className="h-5 w-5" /></button>
+        <button type="button" {...attributes} {...listeners} aria-label={`Mover ${pedido.cliente}`} className="grid h-9 w-6 shrink-0 cursor-grab touch-none place-items-center text-[var(--ink-mute)]"><GripVertical className="h-5 w-5" /></button>
       )}
+      <span className="flex self-stretch pt-1"><Paso n={n} hecho={preparado(pedido)} ultima={ultima} /></span>
       {editable ? (
         <input key={`${pedido.horario}${pedido.horario_aprox}`} defaultValue={pedido.horario ?? ''} onBlur={guardarHora} onFocus={(e) => e.target.select()}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} aria-label={`Hora de ${pedido.cliente}`} title={pedido.horario_aprox ? 'Hora aproximada. Escribe otra para fijarla.' : 'Hora fijada. Bórrala para que la ponga la app.'}
-          className={`${CAMPO} w-16 shrink-0 text-center font-bold tabular-nums ${pedido.horario_aprox ? 'text-[var(--ink-dim)]' : 'border-[var(--mint)] text-[var(--mint)]'}`} />
+          className={`${CAMPO} max-w-16 shrink-0 text-center font-bold tabular-nums ${pedido.horario_aprox ? 'text-[var(--ink-dim)]' : 'border-[var(--mint)] text-[var(--mint)]'}`} />
       ) : <span className="w-12 shrink-0 pt-1.5 font-bold tabular-nums text-[var(--mint)]">{pedido.horario}</span>}
       <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <b className="min-w-0 grow basis-4/5 text-sm text-[var(--ink)] sm:basis-40">{pedido.cliente}</b>
-          {preparado(pedido) && <CheckCircle2 aria-label="Preparado" className="h-4 w-4 shrink-0 text-[var(--mint)]" />}
-          {editable && <SelectorRepartidor pedido={pedido} fecha={fecha} />}
+        <div className="flex min-h-9 items-center gap-1">
+          <b className="min-w-0 flex-1 text-base leading-6 text-[var(--ink)]">{pedido.cliente}</b>
+          {editable && <span className="hidden shrink-0 sm:block"><SelectorRepartidor pedido={pedido} fecha={fecha} corto /></span>}
+          {editable && (
+            <button type="button" aria-expanded={abierta} aria-label={`Comprar y avisos de ${pedido.cliente}`} onClick={() => setAbierta((x) => !x)}
+              className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${abierta ? 'bg-[var(--line)] text-[var(--ink)]' : 'text-[var(--ink-mute)]'}`}><Pencil className="h-4 w-4" /></button>
+          )}
         </div>
-        <p className="text-xs leading-5 text-[var(--ink-dim)]">{pedido.lineas.map(lineaRuta).join(', ')}{papel ? <span className="text-[var(--ink-mute)]"> ({papel.toLowerCase()})</span> : null}</p>
-        {editable ? (
-          <div className="grid gap-1.5 sm:grid-cols-2">
+        <p className="text-sm leading-5 text-[var(--ink-dim)]">{pedido.lineas.map(lineaRuta).join(', ')}{papel ? <span className="text-[var(--ink-mute)]"> ({papel.toLowerCase()})</span> : null}</p>
+        {editable && abierta ? (
+          <div className="grid grid-cols-1 gap-1.5 pt-1 sm:grid-cols-2">
+            <span className="sm:hidden"><SelectorRepartidor pedido={pedido} fecha={fecha} /></span>
             <input key={`f${pedido.faltas}`} defaultValue={pedido.faltas ?? ''} placeholder="Comprar" aria-label={`Comprar para ${pedido.cliente}`} className={CAMPO}
               onBlur={(e) => { const v = e.target.value.trim(); if (v !== (pedido.faltas ?? '')) cambiar.mutate({ pedidos: [pedido.id], cambio: { faltas: v || null } }, fallo('No se guardó')) }} />
             <input key={`n${pedido.notas}`} defaultValue={pedido.notas ?? ''} placeholder="Aviso para el equipo" aria-label={`Aviso para ${pedido.cliente}`} className={`${CAMPO} text-[var(--amber)]`}

@@ -11,20 +11,21 @@ function useRepartidores() {
   return (useEmpleados().data ?? []).filter((e) => e.activo && e.orden > 0)
 }
 
-export function SelectorRepartidor({ pedido, fecha }: { pedido: NavePedido; fecha: string }) {
+/** `corto`: dentro de la ruta, donde el sitio es del cliente. */
+export function SelectorRepartidor({ pedido, fecha, corto = false }: { pedido: NavePedido; fecha: string; corto?: boolean }) {
   const equipo = useRepartidores()
   const asignar = useAsignarRepartidor(fecha)
   const actual = pedido.repartidor_manual ? pedido.repartidor_id ?? '' : ''
   return (
     <label className="flex min-w-0 items-center gap-2 whitespace-nowrap text-xs text-[var(--ink-mute)]">
-      Lo lleva
+      <span className={corto ? 'sr-only' : ''}>Lo lleva</span>
       <select
         value={actual}
         disabled={asignar.isPending}
         onChange={(e) => asignar.mutate({ pedidos: [pedido.id], empleadoId: e.target.value || null }, fallo)}
-        className={CAMPO}
+        className={`${CAMPO} ${corto ? 'w-32 truncate border-transparent text-[var(--ink-dim)] hover:border-[var(--line)]' : ''}`}
       >
-        <option value="">Automático{pedido.repartidor_manual ? '' : ` (${pedido.repartidor ?? 'sin asignar'})`}</option>
+        <option value="">{pedido.repartidor_manual ? 'Automático' : `${pedido.repartidor ?? 'Sin asignar'} (automático)`}</option>
         {actual && !equipo.some((e) => e.id === actual) && <option value={actual}>{pedido.repartidor}</option>}
         {equipo.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
       </select>

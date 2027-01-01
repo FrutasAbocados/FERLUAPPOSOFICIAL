@@ -170,7 +170,14 @@ export function useCambiarLinea(fechaReparto: string) {
       if (error) throw error
       return data as string | null
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),
+    // Se ve cambiado sin esperar a recargar la lista; el precio y la medida llegan con ella.
+    onSuccess: (id, { lineaId, producto }) => qc.setQueryData<NavePedido[]>(naveKey(fechaReparto), (lista) => lista?.map((p) => ({
+      ...p,
+      lineas: producto === null
+        ? p.lineas.filter((l) => l.id !== lineaId)
+        : p.lineas.map((l) => (l.id === lineaId && id !== lineaId ? { ...l, id: id ?? l.id, producto, precio: null, precio_manual: null, sugerida: null } : l)),
+    }))),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }) },
   })
 }
 
@@ -179,10 +186,10 @@ export function useAsignarRepartidor(fechaReparto: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: { pedidos: string[]; empleadoId: string | null }) => {
-      for (const id of input.pedidos) {
+      await Promise.all(input.pedidos.map(async (id) => {
         const { error } = await supabase.rpc('pedidos_wa_nave_asignar', { p_pedido_id: id, p_empleado_id: input.empleadoId })
         if (error) throw error
-      }
+      }))
     },
     // También si falla a medias: que se vea quién lleva cada uno.
     onSettled: () => qc.invalidateQueries({ queryKey: naveKey(fechaReparto) }),

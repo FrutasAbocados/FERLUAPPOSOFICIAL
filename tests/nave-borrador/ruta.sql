@@ -3,9 +3,10 @@ begin;
 set local test.uid='00000000-0000-0000-0000-00000000000a';
 create temp table dia as select date '2031-05-20' d;
 insert into auth.users values ('00000000-0000-0000-0000-00000000e0a1'),('00000000-0000-0000-0000-00000000e0a2');
-insert into empleados(id,user_id,activo,nombre) values
- ('00000000-0000-0000-0000-00000000e0a1','00000000-0000-0000-0000-00000000e0a1',true,'Uno'),
- ('00000000-0000-0000-0000-00000000e0a2','00000000-0000-0000-0000-00000000e0a2',true,'Dos');
+update empleados set orden=0;
+insert into empleados(id,user_id,activo,nombre,orden) values
+ ('00000000-0000-0000-0000-00000000e0a1','00000000-0000-0000-0000-00000000e0a1',true,'Uno',1),
+ ('00000000-0000-0000-0000-00000000e0a2','00000000-0000-0000-0000-00000000e0a2',true,'Dos',2);
 -- La hora de la ficha dice justo lo contrario que las rutas: no se le hace caso.
 insert into pedidos_wa_clientes(id,nombre,holded_contact_id,horario,salida) select ('00000000-0000-0000-0000-00000000c0'||x)::uuid, 'Cliente '||x, 'k'||x, (30-x)||':00', 'SEGUNDA' from generate_series(11,17) x;
 insert into repartos_jornada(id,fecha,empleado_id) select ('00000000-0000-0000-0000-0000000fa0'||(10+g))::uuid, d-g, '00000000-0000-0000-0000-00000000e0a1' from dia, generate_series(1,3) g;

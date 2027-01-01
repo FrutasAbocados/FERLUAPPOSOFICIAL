@@ -12,17 +12,22 @@ const campo = 'h-11 rounded-md border border-[var(--line)] bg-[var(--surface)] p
 export function Buscador({ opciones, etiqueta, onElegir, libre = false }: { opciones: string[]; etiqueta: string; onElegir: (nombre: string) => void; libre?: boolean }) {
   const [texto, setTexto] = useState('')
   const hallados = buscarReferencias(opciones, texto, 6)
+  const nuevo = texto.trim()
+  const puedeNuevo = libre && nuevo.length > 2 && !hallados.some((h) => h.toLowerCase() === nuevo.toLowerCase())
+  const elegir = (nombre: string) => { onElegir(nombre); setTexto('') }
   return (
     <div>
       <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={etiqueta} aria-label={etiqueta} autoComplete="off" className={`${campo} w-full`} />
       {texto.trim() && (
         <div className="mt-1 flex flex-wrap gap-1.5">
-          {hallados.map((h) => (
-            <button key={h} type="button" onClick={() => { onElegir(h); setTexto('') }} className="min-h-10 rounded-md border border-[var(--line)] px-3 text-left text-sm text-[var(--ink)]">{h}</button>
-          ))}
-          {libre && texto.trim().length > 2 && !hallados.some((h) => h.toLowerCase() === texto.trim().toLowerCase()) && (
-            <button type="button" onClick={() => { onElegir(texto.trim()); setTexto('') }} className="min-h-10 rounded-md border border-dashed border-[var(--line)] px-3 text-left text-sm text-[var(--ink-dim)]">No está: añadir «{texto.trim()}»</button>
+          {puedeNuevo && (
+            <button type="button" onClick={() => elegir(nuevo)} className="min-h-11 w-full rounded-md border border-[var(--mint)] px-3 text-left text-sm text-[var(--ink)]">
+              <b className="text-[var(--mint)]">Crear «{nuevo}»</b> <span className="text-xs text-[var(--ink-mute)]">producto nuevo, tal como lo escribes</span>
+            </button>
           )}
+          {hallados.map((h) => (
+            <button key={h} type="button" onClick={() => elegir(h)} className="min-h-10 rounded-md border border-[var(--line)] px-3 text-left text-sm text-[var(--ink)]">{h}</button>
+          ))}
           {!libre && !hallados.length && <span className="text-xs text-[var(--ink-mute)]">No aparece. Pide a administración que lo dé de alta.</span>}
         </div>
       )}
