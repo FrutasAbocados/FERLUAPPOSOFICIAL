@@ -1,5 +1,5 @@
 -- Resolver real de producción + precio por nombre.
-drop function pedidos_wa_resolver_completo_interno(uuid);
+drop function pedidos_wa_resolver_completo_interno(uuid, boolean);
 \i supabase/migrations/20261224120000_precio_por_nombre.sql
 insert into manager_facturas(id,tipo,contact_id,fecha) values ('v1','VENTA','h2','2026-12-01'),('v2','VENTA','h3',current_date-5);
 insert into manager_lineas(id,factura_id,tipo,contact_id,fecha,nombre,price,tax_rate) values

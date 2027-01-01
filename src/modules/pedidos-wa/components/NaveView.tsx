@@ -323,8 +323,7 @@ function PedidoCompletado({ pedido, onCorregir }: { pedido: NavePedido; onCorreg
 
 function CambiarProducto({ onElegir }: { onElegir: (nombre: string) => void }) {
   const catalogo = useCatalogoNave()
-  if (catalogo.isLoading) return <Loader2 className="h-4 w-4 animate-spin" />
-  if (catalogo.error) return <p className="text-xs text-[var(--amber)]">{errorMessage(catalogo.error)}</p>
+  // Se puede escribir ya: la lista aparece en cuanto llega.
   return <Buscador opciones={(catalogo.data?.productos ?? []).map((p) => p.nombre)} etiqueta="Buscar producto" libre onElegir={onElegir} />
 }
 
@@ -352,6 +351,7 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
   const [cambiando, setCambiando] = useState<string | null>(null)
   const cambiarLinea = useCambiarLinea(fecha)
   const propia = useEmisionPropiaActiva().data === true
+  useCatalogoNave() // se trae ya, para que buscar un producto sea al momento
   const valor = (l: NavePedido['lineas'][number]) => valores[l.id] ?? inicial(l)
   const pendientes = pedido.lineas.filter((l) => leerServido(valor(l)) === null)
   const editable = propia && pedido.abierto !== false
@@ -440,7 +440,8 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
   }
 
   return (
-    <div className="space-y-1.5 border-t border-[var(--line)] px-3 py-2">
+    // Mientras comprueba y guarda no se teclea: lo que entrara ahí se perdería.
+    <fieldset disabled={guardar.isPending || revisando} className="min-w-0 space-y-1.5 border-t border-[var(--line)] px-3 py-2">
       {pedido.lineas.map((l) => {
         const v = valor(l)
         const servido = leerServido(v)
@@ -526,7 +527,7 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
                   <button type="button" onClick={() => setCambiando(null)} aria-label="Cerrar" className="grid h-11 w-9 place-items-center text-[var(--ink-mute)]"><X className="h-4 w-4" /></button>
                 </div>
                 <p className="text-xs font-semibold text-[var(--ink)]">Cambiar por otro producto</p>
-                <CambiarProducto onElegir={(nombre) => cambiar(l, nombre)} />
+                {cambiarLinea.isPending ? <p className="flex h-11 items-center gap-2 text-sm text-[var(--ink-dim)]"><Loader2 className="h-4 w-4 animate-spin" /> Cambiando</p> : <CambiarProducto onElegir={(nombre) => cambiar(l, nombre)} />}
               </div>
             )}
           </div>
@@ -555,6 +556,6 @@ function FormularioPeso({ pedido, fecha, esAdmin, onHecho, onCancelar }: { pedid
           {pedido.documento ? 'Guardar' : 'Confirmar'}<span className="hidden sm:inline">{pedido.documento ? ' corrección' : ' pedido'}</span>
         </button>
       </div>
-    </div>
+    </fieldset>
   )
 }
