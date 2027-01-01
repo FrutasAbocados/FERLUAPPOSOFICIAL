@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { pdfHojaRuta } from '../src/modules/pedidos-wa/lib/exportacion/hojaRutaPdf.ts'
-import { diaInicial, diaPesar, leerHora, lineaRuta, rutasPorPersona, sumarDias } from '../src/modules/pedidos-wa/lib/hojaRuta.ts'
+import { diaInicial, diaPesar, importeAprox, leerHora, lineaRuta, rutasPorPersona, sumarDias } from '../src/modules/pedidos-wa/lib/hojaRuta.ts'
 
 const pedido = (id: string, quien: string | null, mio = false, n = 2) => ({
   id, cliente: `Bar ${id}`, repartidor: quien, repartidor_id: quien, mio, horario: '9:35', notas: null, faltas: null,
@@ -47,4 +47,14 @@ test('el papel lleva una página por persona y sigue en otra si no cabe', async 
   assert.equal(await paginas(1), 2)
   assert.equal(await paginas(6), 2)
   assert.equal(await paginas(25), 5)
+})
+
+test('el valor aproximado usa el peso habitual y, si está pesado, el importe real', () => {
+  const l = (x: object) => ({ producto: 'Patata', cantidad: 2, unidad: 'saco', precio: 1, habitual: { normal: 15 }, servido: null, ...x })
+  assert.equal(importeAprox([{ total: null, lineas: [l({})] }]).toFixed(2), (31.2).toFixed(2))
+  assert.equal(importeAprox([{ total: null, lineas: [l({ gratis: true }), l({ precio: null }), l({ servido: 10 })] }]).toFixed(2), (10.4).toFixed(2))
+  assert.equal(importeAprox([{ total: null, lineas: [l({ producto: 'Huevos L', cantidad: 1, unidad: 'caja', habitual: { normal: null } })] }]).toFixed(2), (31.2).toFixed(2))
+  assert.equal(importeAprox([{ total: 50, lineas: [l({})] }, { total: null, lineas: [l({})] }]).toFixed(2), (81.2).toFixed(2))
+  assert.equal(importeAprox([{ sin_factura: 'regalo', total: null, lineas: [l({})] }]), 0)
+  assert.equal(importeAprox([]), 0)
 })

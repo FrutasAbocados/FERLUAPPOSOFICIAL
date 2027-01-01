@@ -6,9 +6,10 @@ import { CSS } from '@dnd-kit/utilities'
 import { Check, ChevronDown, ChevronRight, GripVertical, Loader2, Pencil, Printer, ShoppingCart, TriangleAlert, Truck } from 'lucide-react'
 import { useAuth } from '@/shared/auth/useAuth'
 import { errorMessage } from '@/shared/lib/errors'
+import { eurosShort } from '@/shared/lib/format'
 import { toast } from '@/shared/lib/toast'
 import { compartirPdf, imprimirPdf } from '../lib/exportacion/albaranA4Imprimir'
-import { diaInicial, leerHora, lineaRuta, papelRuta, sumarDias, type RutaPersona as Ruta } from '../lib/hojaRuta'
+import { diaInicial, importeAprox, leerHora, lineaRuta, papelRuta, sumarDias, type RutaPersona as Ruta } from '../lib/hojaRuta'
 import { hoyMadrid, useCambiarParadas, useEmisionPropiaActiva, useGuardarAviso, useOrdenarRuta, type NavePedido } from '../lib/nave'
 import { preparado, useRutas } from '../lib/rutas'
 import { CambiosReparto, SelectorRepartidor, TodoElReparto } from './SelectorRepartidor'
@@ -200,7 +201,15 @@ export function HojaRutaDia() {
           <input type="date" value={fecha} onChange={(e) => { if (e.target.value) setFecha(e.target.value) }} className="h-10 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-[var(--ink)]" />
         </label>
         {esAdmin && rutas.some((r) => r.paradas.some((p) => !p.cerrado)) && <TodoElReparto pedidos={rutas.flatMap((r) => r.paradas).filter((p) => !p.cerrado)} fecha={fecha} />}
-        <span className="ml-auto"><BotonRuta key={clave(rutas, fecha)} rutas={rutas} generales={generales} fecha={fecha} texto="Imprimir todas" grande /></span>
+        <span className="ml-auto flex items-center gap-4">
+          {esAdmin && rutas.some((r) => r.paradas.length) && (
+            <span className="text-right leading-tight" title="Orientativo, con IVA: el precio de cada cliente por lo que suele pesar cada producto">
+              <span className="block text-xs text-[var(--ink-dim)]">Valor aproximado</span>
+              <b className="text-xl tabular-nums text-[var(--ink)]">{eurosShort(importeAprox(rutas.flatMap((r) => r.paradas)))}</b>
+            </span>
+          )}
+          <BotonRuta key={clave(rutas, fecha)} rutas={rutas} generales={generales} fecha={fecha} texto="Imprimir todas" grande />
+        </span>
       </div>
       {cargando ? (
         <p className="flex items-center gap-2 text-sm text-[var(--ink-dim)]"><Loader2 className="h-4 w-4 animate-spin" /> Cargando la ruta</p>
@@ -236,7 +245,7 @@ function RutaEditable({ ruta, generales, fecha, editable }: { ruta: RutaPersona;
     <section className="ao-panel" style={{ overflow: 'clip' }}>
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <div className="min-w-44 flex-1">
-          <h3 className="truncate text-lg font-bold leading-6 text-[var(--ink)]">{ruta.nombre} <span className="text-sm font-normal tabular-nums text-[var(--ink-mute)]">{paradas(ruta)}</span></h3>
+          <h3 className="text-lg font-bold leading-6 text-[var(--ink)]">{ruta.nombre} <span className="text-sm font-normal tabular-nums text-[var(--ink-mute)]">{paradas(ruta)}{editable && `, unos ${eurosShort(importeAprox(ruta.paradas))}`}</span></h3>
           <div className="max-w-80"><Avance paradas={ruta.paradas} /></div>
         </div>
         <span className="ml-auto flex gap-2">
