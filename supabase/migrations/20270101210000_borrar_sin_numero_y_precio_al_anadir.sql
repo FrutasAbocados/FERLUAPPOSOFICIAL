@@ -32,6 +32,9 @@ begin
   if found then
     raise exception 'Este pedido ya es %: no se borra, se corrige', v_numero using errcode = '55000';
   end if;
+  if v_pedido.holded_invoice_id is not null or v_pedido.holded_invoice_num is not null then
+    raise exception 'Este pedido ya tiene documento en Holded: no se borra' using errcode = '55000';
+  end if;
   if exists (select 1 from public.facturacion_albaranes a where a.pedido_wa_id = p_pedido_id) then
     raise exception 'El pedido tiene un albarán en Facturación: no se puede borrar' using errcode = '55000';
   end if;
@@ -95,6 +98,20 @@ comment on function public.pedidos_wa_eliminar(uuid) is
 alter table public.pedidos_wa_lineas add column precio_puesto numeric
   check (precio_puesto > 0 and precio_puesto <= 999999 and scale(precio_puesto) <= 6);
 comment on column public.pedidos_wa_lineas.precio_puesto is 'Precio escrito al añadir la venta; manda sobre el último cobrado. Nulo = el de siempre.';
+
+-- Solo se escribe por «Añadir», que avisa a administración: nadie del equipo lo cambia directamente en la tabla.
+create function public.pedidos_wa_precio_puesto_protegido() returns trigger language plpgsql set search_path to 'public' as $$
+begin
+  if current_user in ('authenticated', 'anon') and public.is_admin() is not true
+     and new.precio_puesto is distinct from (case when tg_op = 'UPDATE' then old.precio_puesto end) then
+    raise exception 'el precio se pone desde «Pedidos»' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.pedidos_wa_precio_puesto_protegido() from public, anon, authenticated;
+create trigger pedidos_wa_lineas_01_precio_puesto before insert or update on public.pedidos_wa_lineas
+  for each row execute function public.pedidos_wa_precio_puesto_protegido();
 
 do $mig$
 declare v text; r text[];
