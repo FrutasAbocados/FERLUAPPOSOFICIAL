@@ -60,10 +60,12 @@ function pintar(pdf: jsPDF, a: AlbaranValorado, logo: Uint8Array | null) {
   const der = 210 - M
 
   let y = 12
-  if (logo) pdf.addImage(logo, 'JPEG', M, y, 27, 26, undefined, 'FAST')
-  const xe = logo ? M + 32 : M
-  texto(EMISOR.marca, xe, y + 9, { tam: 14, negrita: true, color: VERDE })
-  ;[emisor.nombre, `NIF ${emisor.nif}`, direccionDe(emisor)].filter(Boolean).forEach((s, i) => texto(s, xe, y + 13.6 + i * 3.8, { tam: 8, color: gris }))
+  if (!a.sin_membrete) {
+    if (logo) pdf.addImage(logo, 'JPEG', M, y, 27, 26, undefined, 'FAST')
+    const xe = logo ? M + 32 : M
+    texto(EMISOR.marca, xe, y + 9, { tam: 14, negrita: true, color: VERDE })
+    ;[emisor.nombre, `NIF ${emisor.nif}`, direccionDe(emisor)].filter(Boolean).forEach((s, i) => texto(s, xe, y + 13.6 + i * 3.8, { tam: 8, color: gris }))
+  }
   texto(titulo, der, y + 11, { tam: titulo.length > 14 ? 17 : 21, negrita: true, color: VERDE, derecha: true })
   texto(a.numero ?? 'Sin número', der, y + 17.5, { tam: 12, derecha: true })
   y += 29
