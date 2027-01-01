@@ -6,6 +6,7 @@ import type { Profile } from '@/shared/types'
 const GUARDAR = [['pedidos-wa', 'nave'], ['pedidos-wa', 'tareas-nave'], ['pedidos-wa', 'nave-catalogo'], ['turnos', 'empleados'], ['empleado-propio'], ['cierre-empleado'], ['cierre-prehecho']]
 const COPIA = 'ao:copia'
 const PERFIL = 'ao:perfil'
+const A_MEDIAS = 'ao:pedido-a-medias'
 const DIAS = 3 * 86_400_000
 
 const json = <T,>(clave: string): T | null => { try { return JSON.parse(localStorage.getItem(clave) ?? 'null') as T | null } catch { return null } }
@@ -56,9 +57,13 @@ export function borrarSesion() {
   } catch { /* nada que borrar */ }
 }
 
+/** El pedido que se está escribiendo sigue ahí aunque se cierre la app. */
+export function pedidoAMedias(): string { try { return localStorage.getItem(A_MEDIAS) ?? '' } catch { return '' } }
+export function guardarPedidoAMedias(t: string) { try { if (t.trim()) localStorage.setItem(A_MEDIAS, t); else localStorage.removeItem(A_MEDIAS) } catch { /* sin sitio */ } }
+
 /** Al salir no queda nada de esa persona, salvo lo que aún no se ha enviado. */
 export function borrarCopia() {
   try {
-    for (const k of Object.keys(localStorage)) if (k === COPIA || k === PERFIL || k.startsWith('nave:') || k.startsWith('cierre:')) localStorage.removeItem(k)
+    for (const k of Object.keys(localStorage)) if (k === COPIA || k === PERFIL || k === A_MEDIAS || k.startsWith('nave:') || k.startsWith('cierre:')) localStorage.removeItem(k)
   } catch { /* nada que borrar */ }
 }

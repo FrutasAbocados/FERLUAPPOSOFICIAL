@@ -11,11 +11,12 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // La versión nueva espera: la activa `pwa-update.ts` sin recargar la página.
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-avocado-3d.png'],
       workbox: {
         clientsClaim: true,
-        skipWaiting: true,
         cleanupOutdatedCaches: true,
         // El HTML precacheado se reserva para cuando falla la red. Así una
         // pestaña que recarga tras un despliegue obtiene los nombres vigentes.
