@@ -25,6 +25,17 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  assert exists(select 1 from pedidos_wa_abreviaturas where abreviatura='zlimita' and producto_normalizado='Zlima fina'), 'lo que no existía se aprende';
  update pedidos_wa_lineas set producto_normalizado='No existe esto' where pedido_id=v and orden=8;
  assert not exists(select 1 from pedidos_wa_abreviaturas where abreviatura ~ '/|limon$'), 'ni líneas mal partidas ni productos inventados';
+ -- Una palabra de base no la pisa el equipo, ni pasando por un nombre inventado; administración sí.
+ insert into pedidos_wa_abreviaturas(abreviatura,producto_normalizado,creada_por_user) values ('zbase','Zpera',false);
+ insert into pedidos_wa_lineas(pedido_id,orden,producto_normalizado,producto_raw,cantidad,unidad,metodo) values (v,9,'Zinventado','zbase',1,'kg','regex');
+ update pedidos_wa_lineas set producto_normalizado='Zuva' where pedido_id=v and orden=9;
+ assert (select producto_normalizado='Zpera' and aprendida_at is null from pedidos_wa_abreviaturas where abreviatura='zbase'), 'la de base se queda';
+ update pedidos_wa_lineas set producto_normalizado='Zinventado' where pedido_id=v and orden=9;
+ perform set_config('test.uid','00000000-0000-0000-0000-00000000000a',false);
+ assert (select is_admin()), 'es administración';
+ update pedidos_wa_lineas set producto_normalizado='Zuva' where pedido_id=v and orden=9;
+ assert (select producto_normalizado='Zuva' from pedidos_wa_abreviaturas where abreviatura='zbase'), 'administración sí';
+ perform set_config('test.uid','00000000-0000-0000-0000-00000000000b',false);
  -- Al pesar, la línea se hace de nuevo: también enseña.
  select id into l from pedidos_wa_lineas where pedido_id=v and orden=7;
  perform pedidos_wa_nave_linea(l,'Zpera roja');

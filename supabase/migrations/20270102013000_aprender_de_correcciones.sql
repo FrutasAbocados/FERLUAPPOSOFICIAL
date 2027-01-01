@@ -58,7 +58,9 @@ begin
   values (v_texto, v_ahora, true, v_antes,
     (select coalesce(nullif(btrim(e.alias), ''), e.nombre) from public.empleados e where e.user_id = auth.uid() limit 1), now())
   on conflict (abreviatura) do update set producto_normalizado = excluded.producto_normalizado, creada_por_user = true,
-    aprendida_antes = excluded.aprendida_antes, aprendida_quien = excluded.aprendida_quien, aprendida_at = excluded.aprendida_at;
+    aprendida_antes = excluded.aprendida_antes, aprendida_quien = excluded.aprendida_quien, aprendida_at = excluded.aprendida_at
+    -- Las palabras de base solo las cambia administración; el equipo enseña nuevas y corrige las aprendidas.
+    where pedidos_wa_abreviaturas.aprendida_at is not null or public.is_admin() is true;
   return null;
 exception when others then
   -- Aprender nunca puede impedir que se guarde el pedido.
