@@ -56,3 +56,5 @@ p < <(sed '/owner to postgres;$/d' supabase/migrations/20270101230000_*.sql)
 p -f tests/nave-borrador/abuelo.sql
 p < <(sed '/owner to postgres;$/d' supabase/migrations/20270102000000_*.sql)
 p -f tests/nave-borrador/camara.sql
+p < <(sed '/owner to postgres;$/d' supabase/migrations/20270102013000_*.sql)
+p -f tests/nave-borrador/aprender.sql

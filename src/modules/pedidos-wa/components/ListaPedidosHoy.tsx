@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { addDays, format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import {
@@ -39,6 +39,7 @@ import {
   useActualizarPedido,
   useAgregarLineaPedido,
   useConfirmarPedido,
+  useDiccionario,
   useEliminarLineaPedido,
   useEliminarPedido,
   useHoldedLastLogs,
@@ -49,7 +50,8 @@ import {
   type SubirPedidoDryRun,
 } from '../lib/queries'
 import { euros } from '@/shared/lib/format'
-import { useEmisionPropiaActiva } from '../lib/nave'
+import { useCatalogoNave, useEmisionPropiaActiva } from '../lib/nave'
+import { palabrasSinEntender } from '../lib/parser/dudas'
 import { BadgeMetodo } from './BadgeMetodo'
 
 const UNIDADES: Unidad[] = [
@@ -793,6 +795,8 @@ function LineasEditor({ pedido, fecha }: { pedido: Pedido; fecha: string }) {
 
 function LineaRow({ linea, fecha }: { linea: LineaPedidoDB; fecha: string }) {
   const [editando, setEditando] = useState(false)
+  const dict = useDiccionario().data
+  const dudas = dict && linea.metodo === 'regex' ? palabrasSinEntender(linea.producto_raw, linea.producto_normalizado, dict) : []
   const actualizar = useActualizarLineaPedido()
   const eliminar = useEliminarLineaPedido()
 
@@ -860,6 +864,9 @@ function LineaRow({ linea, fecha }: { linea: LineaPedidoDB; fecha: string }) {
             <Gift className="h-3 w-3" /> GRATIS
           </span>
         )}
+        {dudas.length > 0 && (
+          <span className="rounded-full border border-[var(--amber)] px-1.5 py-0.5 text-xs font-semibold text-[var(--amber)]">Pidió «{linea.producto_raw}»</span>
+        )}
         <BadgeMetodo metodo={linea.metodo} />
       </button>
       <button
@@ -893,6 +900,8 @@ function LineaForm({
   pending: boolean
 }) {
   const [v, setV] = useState<LineaFormValue>(inicial)
+  const catalogo = useCatalogoNave()
+  const listaId = useId()
 
   const save = async () => {
     if (!v.producto_normalizado.trim()) {
@@ -944,7 +953,9 @@ function LineaForm({
           onChange={(e) => setV({ ...v, producto_normalizado: e.target.value })}
           className="col-span-6 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
           placeholder="Producto"
+          list={listaId}
         />
+        <datalist id={listaId}>{(catalogo.data?.productos ?? []).map((p) => <option key={p.nombre} value={p.nombre} />)}</datalist>
         <input
           type="text"
           value={v.notas ?? ''}

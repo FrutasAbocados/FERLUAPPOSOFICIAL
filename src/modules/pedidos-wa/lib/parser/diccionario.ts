@@ -50,8 +50,12 @@ type DiccionarioCache = { dict: Record<string, string>; userEntries: Abreviatura
 let cache: DiccionarioCache | null = null
 let inflight: Promise<DiccionarioCache> | null = null
 
+// Corto: lo que enseña otro al corregir tiene que llegar sin volver a abrir la app.
+const DURA_MS = 60_000
+let leido = 0
+
 export async function loadDiccionario(): Promise<DiccionarioCache> {
-  if (cache) return cache
+  if (cache && Date.now() - leido < DURA_MS) return cache
   if (inflight) return inflight
   inflight = (async () => {
     const { data, error } = await supabase
@@ -59,8 +63,8 @@ export async function loadDiccionario(): Promise<DiccionarioCache> {
       .select('id, abreviatura, producto_normalizado, creada_por_user, created_at')
       .order('abreviatura', { ascending: true })
     if (error || !data) {
-      cache = { dict: { ...ABREVIATURAS_FALLBACK }, userEntries: [] }
-      return cache
+      // Sin red vale lo último leído; no se guarda, para volver a intentarlo.
+      return cache ?? { dict: { ...ABREVIATURAS_FALLBACK }, userEntries: [] }
     }
     const dict: Record<string, string> = { ...ABREVIATURAS_FALLBACK }
     for (const row of data) {
@@ -71,6 +75,7 @@ export async function loadDiccionario(): Promise<DiccionarioCache> {
       userEntries: data.filter(r => r.creada_por_user) as Abreviatura[],
     }
     cache = next
+    leido = Date.now()
     return next
   })()
   try {

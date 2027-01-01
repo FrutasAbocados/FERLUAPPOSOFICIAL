@@ -6,8 +6,10 @@ import { Input } from '@/shared/components/ui/input'
 import { Button } from '@/shared/components/ui/button'
 import { toast } from '@/shared/lib/toast'
 import {
+  useAprendidas,
   useBuscarProductosHolded,
   useDeleteProductoHolded,
+  useOlvidarAprendida,
   useProductosWa,
   useUpsertProductoHolded,
   type ProductoWaConMapeo,
@@ -79,6 +81,8 @@ export function Productos() {
           </div>
         </div>
       </div>
+
+      <Aprendidas />
 
       <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)]">
         <ul>
@@ -257,5 +261,43 @@ function FilaProducto({
         </div>
       )}
     </li>
+  )
+}
+
+/** Lo que la app ha aprendido de las correcciones del equipo. Si algo está mal, se olvida y ya está. */
+function Aprendidas() {
+  const { data, isError } = useAprendidas()
+  const olvidar = useOlvidarAprendida()
+  if (isError) return <p className="text-sm text-[var(--amber)]">No se ha podido leer lo aprendido.</p>
+  if (!data?.length) return null
+
+  const borrar = async (id: string, frase: string) => {
+    if (!await confirm({ title: `¿Olvidar «${frase}»?`, description: 'La próxima vez se leerá como antes. Los pedidos ya metidos no cambian.', confirmLabel: 'Olvidar', variant: 'danger' })) return
+    olvidar.mutate(id, {
+      onSuccess: () => toast({ title: 'Olvidado', variant: 'success' }),
+      onError: (e: Error) => toast({ title: 'No se ha podido borrar', description: e.message, variant: 'error' }),
+    })
+  }
+
+  return (
+    <details open className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)]">
+      <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-[var(--ink)]">Aprendido de las correcciones ({data.length})</summary>
+      <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+        {data.map((a) => (
+          <li key={a.id} className="flex items-center gap-3 px-3 py-1.5 text-sm">
+            <div className="min-w-0 flex-1">
+              <span className="text-[var(--ink)]">«{a.abreviatura}» es <b>{a.producto_normalizado}</b></span>
+              <p className="text-xs text-[var(--ink-mute)]">
+                {a.aprendida_antes ? `Antes: ${a.aprendida_antes}. ` : ''}{a.aprendida_quien ?? 'Administración'}{a.aprendida_at ? `, ${new Date(a.aprendida_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : ''}
+              </p>
+            </div>
+            <button type="button" onClick={() => void borrar(a.id, a.abreviatura)} disabled={olvidar.isPending} aria-label={`Olvidar ${a.abreviatura}`}
+              className="grid h-11 w-11 shrink-0 place-items-center text-[var(--ink-mute)] hover:text-[var(--coral)] disabled:opacity-50">
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
