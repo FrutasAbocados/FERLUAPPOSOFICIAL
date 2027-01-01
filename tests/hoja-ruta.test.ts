@@ -44,6 +44,7 @@ test('el papel lleva una página por persona y sigue en otra si no cabe', async 
     const pdf = Buffer.from(await pdfHojaRuta(rutasPorPersona([...ana, pedido('b', 'Beto')], [], [], null), ['Clasificar'], '2027-01-02')).toString('latin1')
     return pdf.match(/\/Type \/Page\b/g)!.length
   }
-  assert.equal(await paginas(8), 2)
-  assert.equal(await paginas(25), 4)
+  assert.equal(await paginas(1), 2)
+  assert.equal(await paginas(6), 2)
+  assert.equal(await paginas(25), 5)
 })

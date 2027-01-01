@@ -4,13 +4,13 @@ type Entrega = { contact_id: string | null; contact_nombre: string; importe: num
 export const mismaEntrega = (r: Linea, e: Entrega) =>
   !r.cobro_anterior && (r.contact_id ? r.contact_id === e.contact_id : r.contact_nombre === e.contact_nombre) && Math.abs(Number(r.importe) - Number(e.importe)) < 0.02
 
-const clave = (e: Entrega) => e.numero_documento ?? `${e.contact_id ?? e.contact_nombre}|${e.importe}`
+export const claveEntrega = (e: Entrega) => e.numero_documento ?? `${e.contact_id ?? e.contact_nombre}|${e.importe}`
 
 /** Las que están en `a` y no en `b`. Dos entregas iguales al mismo cliente son dos. */
 function sobran<E extends Entrega>(a: E[], b: E[]): E[] {
-  const quedan = b.map(clave)
+  const quedan = b.map(claveEntrega)
   return a.filter((e) => {
-    const i = quedan.indexOf(clave(e))
+    const i = quedan.indexOf(claveEntrega(e))
     if (i >= 0) quedan.splice(i, 1)
     return i < 0
   })

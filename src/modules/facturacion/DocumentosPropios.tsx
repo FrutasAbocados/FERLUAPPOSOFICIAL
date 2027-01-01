@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { FichaFiscalModal, type FichaPendiente } from './FichaFiscalModal'
-import { History, Loader2, Printer, Send } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { History, Loader2, Plus, Printer, Send } from 'lucide-react'
 import { useImprimir } from '@/modules/pedidos-wa/lib/exportacion/useImprimir'
 import type { AlbaranValorado } from '@/modules/pedidos-wa/lib/exportacion/albaranA4'
 import { nombrePdf, pdfDocumento } from '@/modules/pedidos-wa/lib/exportacion/documentoPdf'
@@ -101,6 +102,7 @@ export function DocumentosPropios() {
           <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-10 min-w-0 flex-1 text-xs md:h-8 md:w-36" aria-label="Hasta el día" />
         </div>
       </div>
+      <Link to="/pedidos-wa?tab=pesar&nueva=1" className="m-2 flex min-h-11 items-center justify-center gap-2 rounded-md border border-[var(--mint)] px-4 text-sm font-bold text-[var(--mint)] md:inline-flex"><Plus className="h-4 w-4" /> Nueva factura o albarán</Link>
       {pestana === 'facturas' && <Facturas desde={desde} hasta={hasta} />}
       {pestana === 'albaranes' && <Albaranes hasta={hasta} />}
       {pestana === 'sin' && <SinFactura desde={desde} hasta={hasta} />}

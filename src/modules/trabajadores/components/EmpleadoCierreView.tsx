@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import {
   CheckCircle2,
@@ -11,7 +11,10 @@ import {
   Truck,
   Wallet,
 } from 'lucide-react'
-import { ajustarCierre, mismaEntrega } from '../lib/cierre-ajuste'
+import { encolar, pendientes, quitar, usePendientes } from '@/shared/lib/cola'
+import { esDeRed, type Pendiente } from '@/shared/lib/cola-calc'
+import { useAuth } from '@/shared/auth/useAuth'
+import { ajustarCierre, claveEntrega, mismaEntrega } from '../lib/cierre-ajuste'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { euros } from '@/shared/lib/format'
@@ -24,7 +27,7 @@ import { ClienteNombreInput } from '@/modules/cash/components/ClienteNombreInput
 import { getUltimaFacturaImporte, pagoSiAbono } from '@/modules/cash/lib/repartos-queries'
 import type { ContactoOpt, FormaPago, GastoMetodo, GastoTipo } from '@/modules/cash/lib/repartos-types'
 import type { EmpleadoPropio } from '../lib/useEmpleadoPropio'
-import { pedirCorreccionCierre, useCierrePrehecho, useEnviarCierre, useMiCierre, type EntregaPrehecha } from '../lib/cierre-propio-queries'
+import { datosCierre, pedirCorreccionCierre, useCierrePrehecho, useEnviarCierre, useMiCierre, type EntregaPrehecha, type EnviarCierreInput } from '../lib/cierre-propio-queries'
 
 const newKey = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -83,6 +86,8 @@ export function EmpleadoCierreView({ empleado }: { empleado: EmpleadoPropio }) {
   const mi = useMiCierre(empleado.id, fecha)
   const pre = useCierrePrehecho(fecha)
   const yaRevisado = mi.data?.jornada.revisado === true
+  const usuario = useAuth().profile?.id ?? ''
+  const apuntado = usePendientes().find((p) => p.tipo === 'cierre' && p.usuario === usuario && p.fecha === fecha)
 
   return (
     <div className="mx-auto max-w-2xl px-3 py-4 md:px-6 md:py-6">
@@ -96,7 +101,9 @@ export function EmpleadoCierreView({ empleado }: { empleado: EmpleadoPropio }) {
         </div>
       </header>
 
-      {mi.isPending || pre.isPending ? (
+      {apuntado ? (
+        <CierreApuntado pendiente={apuntado} />
+      ) : mi.isPending || pre.isPending ? (
         <div className="flex items-center justify-center gap-2 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] p-12 text-sm text-[var(--color-ink-3)]">
           <Loader2 className="h-4 w-4 animate-spin" /> {mi.isPaused || pre.isPaused ? 'Sin cobertura: tu cierre se abre en cuanto haya señal' : 'Cargando…'}
         </div>
@@ -111,12 +118,33 @@ export function EmpleadoCierreView({ empleado }: { empleado: EmpleadoPropio }) {
       ) : (
         <CierreForm
           key={`${empleado.id}-${fecha}`}
+          clave={`cierre:${empleado.id}:${fecha}`}
+          usuario={usuario}
           fecha={fecha}
           setFecha={setFecha}
           initial={mi.data}
           prehecho={pre.data ?? []}
         />
       )}
+    </div>
+  )
+}
+
+type Borrador = { base: string | null; notas: string; repartos: RepartoUI[]; gastos: GastoUI[]; prehecho: EntregaPrehecha[] }
+/** Si el cierre se envió o se reabrió después, lo apuntado ya no vale. */
+function leerBorrador(clave: string, base: string | null): Borrador | null {
+  try {
+    const b = JSON.parse(localStorage.getItem(clave) ?? 'null') as Borrador | null
+    return b && b.base === base ? { ...b, repartos: b.repartos.map((r) => ({ ...r, _loading: false })) } : null
+  } catch { return null }
+}
+
+function CierreApuntado({ pendiente }: { pendiente: Pendiente }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--amber)] p-8 text-center text-sm text-[var(--color-ink)]">
+      <b>{pendiente.fallo ? 'El cierre no se ha enviado' : 'Cierre guardado en el móvil'}</b>
+      <span className="text-[var(--color-ink-3)]">{pendiente.fallo ?? 'Se envía solo al volver la conexión. No hace falta que dejes la app abierta aquí.'}</span>
+      <Button type="button" variant="secondary" onClick={() => quitar(pendiente)}>{pendiente.fallo ? 'Revisarlo' : 'Cambiarlo'}</Button>
     </div>
   )
 }
@@ -161,11 +189,15 @@ function FechaPicker({ fecha, setFecha }: { fecha: string; setFecha: (f: string)
 }
 
 function CierreForm({
+  clave,
+  usuario,
   fecha,
   setFecha,
   initial,
   prehecho,
 }: {
+  clave: string
+  usuario: string
   fecha: string
   setFecha: (f: string) => void
   initial: ReturnType<typeof useMiCierre>['data']
@@ -173,10 +205,13 @@ function CierreForm({
 }) {
   const enviar = useEnviarCierre()
 
-  const [notas, setNotas] = useState(initial?.jornada.notas ?? '')
+  // Lo que se va rellenando queda en el móvil: cerrar la app no obliga a empezar.
+  const base = initial?.jornada.enviado_at ?? null
+  const [borrador] = useState(() => leerBorrador(clave, base))
+  const [notas, setNotas] = useState(borrador?.notas ?? initial?.jornada.notas ?? '')
   const pesados = prehecho.filter((e) => e.pesado)
   const [repartos, setRepartos] = useState<RepartoUI[]>(() =>
-    !initial ? pesados.map(desdePedido) : initial.lineas.map((l) => ({
+    borrador ? borrador.repartos : !initial ? pesados.map(desdePedido) : initial.lineas.map((l) => ({
       _key: l.id,
       contact_id: l.contact_id,
       contact_nombre: l.contact_nombre,
@@ -189,7 +224,7 @@ function CierreForm({
     })),
   )
   // Un pedido cambia de manos con el cierre abierto: se ajusta solo.
-  const [visto, setVisto] = useState(prehecho)
+  const [visto, setVisto] = useState(borrador?.prehecho ?? prehecho)
   const [cambio, setCambio] = useState<string | null>(null)
   if (prehecho !== visto) {
     setVisto(prehecho)
@@ -199,7 +234,7 @@ function CierreForm({
     if (aviso) setCambio(aviso)
   }
   const [gastos, setGastos] = useState<GastoUI[]>(() =>
-    (initial?.gastos ?? []).map((g) => ({
+    borrador?.gastos ?? (initial?.gastos ?? []).map((g) => ({
       _key: g.id,
       tipo: g.tipo,
       concepto: g.concepto,
@@ -207,6 +242,10 @@ function CierreForm({
       metodo_pago: g.metodo_pago ?? 'efectivo',
     })),
   )
+
+  useEffect(() => {
+    try { localStorage.setItem(clave, JSON.stringify({ base, notas, repartos, gastos, prehecho: visto })) } catch { /* sin sitio, se sigue igual */ }
+  }, [clave, base, notas, repartos, gastos, visto])
 
   const addReparto = async (contacto: ContactoOpt) => {
     const key = newKey()
@@ -316,8 +355,7 @@ function CierreForm({
       ...(faltan.length ? [`Pesados y fuera del cierre: ${faltan.map((e) => e.contact_nombre).join(', ')}.`] : []),
     ]
     if (fuera.length && !await confirm({ title: '¿Enviar el cierre ya?', description: `${fuera.join('\n')}\nAl enviarlo no podrás tocar más estos pedidos.`, confirmLabel: 'Enviar', cancelLabel: 'Volver' })) return
-    try {
-      await enviar.mutateAsync({
+    const datos: EnviarCierreInput = {
         fecha,
         hora_inicio: null,
         hora_fin: null,
@@ -346,10 +384,20 @@ function CierreForm({
             orden: i,
             metodo_pago: g.metodo_pago,
           })),
-      })
+    }
+    try {
+      await enviar.mutateAsync(datos)
+      localStorage.removeItem(clave)
       toast({ title: '✅ Cierre enviado', description: 'Pendiente de revisión por administración.', variant: 'success' })
     } catch (err) {
-      toast({ title: 'No se pudo enviar el cierre', description: errorMessage(err), variant: 'error' })
+      if (!esDeRed(err)) {
+        toast({ title: 'No se pudo enviar el cierre', description: errorMessage(err), variant: 'error' })
+      } else if (pendientes().some((p) => p.tipo === 'peso' && p.usuario === usuario && p.fecha === fecha)) {
+        // Sin enviar los pesos no se sabe el importe de esas entregas.
+        toast({ title: 'Cierre guardado en el móvil, sin enviar', description: 'Hay pesos sin enviar. Cuando vuelva la conexión, revísalo y envíalo.', variant: 'error' })
+      } else if (encolar({ tipo: 'cierre', id: `cierre:${fecha}`, usuario, cuando: new Date().toISOString(), fallo: null, fecha, nombre: 'Cierre', borrador: clave, reparto: pesados.map(claveEntrega), datos: datosCierre(datos) })) {
+        toast({ title: 'Guardado en el móvil', description: 'Se envía solo al volver la conexión.', variant: 'success' })
+      } else toast({ title: 'No se pudo enviar el cierre', description: 'No hay conexión. Lo que has puesto sigue aquí.', variant: 'error' })
     }
   }
 

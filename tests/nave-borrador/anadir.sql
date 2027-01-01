@@ -9,7 +9,7 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  perform set_config('test.uid','00000000-0000-0000-0000-00000000000b',false);
  assert not (select is_admin()) and pedidos_wa_nave_puede(), 'es trabajador';
  r:=pedidos_wa_nave_catalogo();
- assert r->'productos' @> '[{"nombre":"CESTA FRUTA 6,5 KG","unidad":"unidad"}]' and r->'clientes' @> '[{"nombre":"BAR NUEVO"}]', r::text;
+ assert r->'productos' @> '[{"nombre":"CESTA FRUTA 6,5 KG","unidad":"unidad"}]' and r->'clientes' @> '[{"nombre":"BAR NUEVO","papel":"factura"}]', r::text;
  assert pg_temp.err4(format('select pedidos_wa_nave_anadir(null,%L,%L,''[{"producto":"X","cantidad":1,"unidad":"kg"}]'')',c,h-3)) like '%hoy o mañana%';
  assert pg_temp.err4(format('select pedidos_wa_nave_anadir(null,%L,%L,''[{"producto":"X","cantidad":0,"unidad":"kg"}]'')',c,h)) like '%cantidad%';
  v:=pedidos_wa_nave_anadir(null,c,h,'[{"producto":"CESTA FRUTA 6,5 KG","cantidad":3,"unidad":"unidad"}]');
@@ -26,6 +26,17 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  assert r->>'numero' like 'F2027-%' and (r->>'base')::numeric=44, r::text;
  assert pg_temp.err4(format('select pedidos_wa_nave_anadir(%L,null,null,''[{"producto":"X","cantidad":1,"unidad":"kg"}]'')',v)) is null, 'el mismo día se añade al mismo';
  delete from pedidos_wa_lineas where pedido_id=v and producto_normalizado='X';
+ -- Una venta suelta en albarán, aunque el cliente vaya con factura. Solo administración, y solo antes de salir el papel.
+ v:=pedidos_wa_nave_anadir(null,c,h,'[{"producto":"Limon","cantidad":1,"unidad":"kg"}]');
+ assert pg_temp.err4(format('select pedidos_wa_cambiar_papel(%L,''albaran'')',v)) like '%solo administración%';
+ perform set_config('test.uid','00000000-0000-0000-0000-00000000000a',false);
+ perform pedidos_wa_cambiar_papel(v,'albaran');
+ assert (select x->>'papel'='albaran' from jsonb_array_elements(pedidos_wa_nave_listar(h)) x where x->>'id'=v::text), 'se ve en el pedido';
+ update pedidos_wa_lineas set precio=2 where pedido_id=v;
+ r:=pedidos_wa_nave_guardar(v,(select jsonb_agg(jsonb_build_object('id',id,'cantidad',cantidad)) from pedidos_wa_lineas where pedido_id=v));
+ assert r->>'numero' like 'A2027-%' and r->>'clase'='albaran', r::text;
+ assert (select m.subtipo='waybill' from manager_facturas m join facturacion_documentos d on m.id='ao-'||d.id where d.pedido_wa_id=v), 'Manager lo ve como albarán';
+ assert pg_temp.err4(format('select pedidos_wa_cambiar_papel(%L,''factura'')',v)) like '%ya tiene su documento%';
  perform set_config('test.uid','',false);
  assert pg_temp.err4('select pedidos_wa_nave_catalogo()') like '%sin permiso%';
 end $$;

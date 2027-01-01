@@ -5,6 +5,7 @@ import { AuthProvider } from '@/shared/auth/AuthContext'
 import { ProtectedRoute } from '@/shared/auth/ProtectedRoute'
 import { AppShell } from '@/shared/components/AppShell'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
+import { activarCopia } from '@/shared/lib/copia-movil'
 import { Toaster } from '@/shared/components/Toaster'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 
@@ -53,6 +54,8 @@ const queryClient = new QueryClient({
     },
   },
 })
+
+activarCopia(queryClient)
 
 export default function App() {
   return (

@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
 import { ColaComprasBarra } from '@/modules/pedidos-wa/components/ColaComprasBarra'
 import { AvisoLegalGate } from '@/modules/trabajadores/components/AvisoLegalGate'
+import { ColaEnvio } from '@/modules/trabajadores/components/ColaEnvio'
 import { EmpleadoNav } from '@/modules/trabajadores/components/EmpleadoNav'
 import { BotonEnsayo } from '@/shared/components/BotonEnsayo'
 import {
@@ -460,6 +461,7 @@ export function AppShell() {
           </header>
         </div>
 
+        {profile && <ColaEnvio usuario={profile.id} equipo={esEquipo} />}
         {isAdmin ? <ColaComprasBarra /> : <AvisoLegalGate />}
         <BotonEnsayo userId={profile?.id} />
         {esEquipo && <EmpleadoNav />}

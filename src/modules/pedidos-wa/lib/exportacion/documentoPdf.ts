@@ -18,7 +18,7 @@ export const nombrePdf = (a: AlbaranValorado) => `${(a.numero ?? 'documento').re
 
 let logoGuardado: Promise<Uint8Array | null> | undefined
 /** Sin logo el documento vale igual: un fallo de red no impide enviarlo, y se vuelve a probar la próxima vez. */
-function cargarLogo(): Promise<Uint8Array | null> {
+export function cargarLogo(): Promise<Uint8Array | null> {
   logoGuardado ??= fetch(rutaLogo())
     .then(async (r) => (r.ok && r.headers.get('content-type')?.startsWith('image/') ? new Uint8Array(await r.arrayBuffer()) : null))
     .catch(() => null)
