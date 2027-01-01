@@ -23,9 +23,9 @@ test('propone lo parecido sin confundir variedades', () => {
   assert.deepEqual(de('CILANTRO MANOJO'), [])
 })
 
-test('un día normal cabe en una hoja por las dos caras, y sin inventario también sale', async () => {
-  const productos = [...Array.from({ length: 44 }, (_, i) => p(`Producto ${i} KG`, i % 3 ? 'sacar' : 'todo')), ...Array.from({ length: 25 }, (_, i) => p(`fuera ${i}`, 'fuera')), ...Array.from({ length: 25 }, (_, i) => p(`queda ${i}`))]
+test('siempre es una sola hoja, también un día grande o sin inventario', async () => {
+  const productos = [...Array.from({ length: 90 }, (_, i) => p(`Producto ${i} KG`, i % 3 ? 'sacar' : 'todo')), ...Array.from({ length: 25 }, (_, i) => p(`fuera ${i}`, 'fuera')), ...Array.from({ length: 25 }, (_, i) => p(`queda ${i}`))]
   const hojas = async (inventario: string | null) => (await PDFDocument.load(await pdfCamara({ inventario, pedidos: 14, productos }, '2027-01-02'))).getPageCount()
-  assert.ok(await hojas('2027-01-01T20:00:00Z') <= 2)
-  assert.ok(await hojas(null) <= 2)
+  assert.ok(await hojas('2027-01-01T20:00:00Z') === 1)
+  assert.ok(await hojas(null) === 1)
 })
