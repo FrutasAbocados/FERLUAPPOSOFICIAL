@@ -1,5 +1,5 @@
 import type { jsPDF } from 'jspdf'
-import { cant, detallesDocumento, direccionDe, EMISOR, eur, fechaEs, rutaLogo, precio, tituloDocumento, type AlbaranValorado, type Emisor, leyendaQr } from './albaranA4.ts'
+import { cant, detallesDocumento, direccionDe, EMISOR, eur, fechaEs, lineasPapel, rutaLogo, precio, tituloDocumento, type AlbaranValorado, type Emisor, leyendaQr } from './albaranA4.ts'
 import { modulosQr } from './qr.ts'
 
 type Color = [number, number, number]
@@ -138,7 +138,7 @@ function pintar(pdf: jsPDF, a: AlbaranValorado, logo: Uint8Array | null) {
   }
   cabecera()
 
-  a.lineas.forEach((l, i) => {
+  lineasPapel(a).forEach((l, i, todas) => {
     const falta = l.cantidad === 0
     const nombre = partir(l.producto, 88, 9, !falta)
     const notas = [
@@ -146,7 +146,7 @@ function pintar(pdf: jsPDF, a: AlbaranValorado, logo: Uint8Array | null) {
       l.lote ? `Lote ${l.lote}` : '',
     ].filter(Boolean).flatMap((s) => partir(s, 88, 7.5))
     const alto = nombre.length * 4.2 + notas.length * 3.4 + 3.2
-    if (l.albaran && l.albaran !== a.lineas[i - 1]?.albaran) {
+    if (l.albaran && l.albaran !== todas[i - 1]?.albaran) {
       salto(alto + 6)
       pdf.setFillColor(...FONDO).rect(M, y, ANCHO, 6, 'F')
       texto(`Albarán ${l.albaran}${l.albaran_fecha ? ` del ${fechaEs(l.albaran_fecha)}` : ''}`, M + 3, y + 4.1, { tam: 8.5, negrita: true, color: VERDE })

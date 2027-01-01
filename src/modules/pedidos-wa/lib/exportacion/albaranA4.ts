@@ -118,6 +118,12 @@ export function fechaEntrega(a: AlbaranValorado): string | null {
 /** Logo sobre blanco para papel y PDF. La hoja se abre desde un `blob:`, así que la dirección va completa. */
 export const rutaLogo = () => `${(globalThis as { location?: { origin?: string } }).location?.origin ?? ''}/brand/abocados-logo-documento.jpg`
 
+/** Lo que no se ha servido no va en el papel: queda como incidencia del cliente. Si no se sirvió nada, se enseña todo. */
+export const lineasPapel = (a: Pick<AlbaranValorado, 'lineas'>) => {
+  const van = a.lineas.filter((l) => l.cantidad !== 0)
+  return van.length ? van : a.lineas
+}
+
 /** Lo que se lee debajo del título: quién lo lleva y cuándo se entrega. */
 export function detallesDocumento(a: AlbaranValorado): [string, string][] {
   const d: [string, string][] = [['Fecha', fechaEs(a.fecha_documento)]]
@@ -132,8 +138,8 @@ function folio(a: AlbaranValorado): string {
   const c = a.cliente
   const direccion = direccionDe(c)
   const emisor: Emisor = a.emisor ?? EMISOR
-  const filas = a.lineas.map((l, i) => {
-    const grupo = l.albaran && l.albaran !== a.lineas[i - 1]?.albaran
+  const filas = lineasPapel(a).map((l, i, todas) => {
+    const grupo = l.albaran && l.albaran !== todas[i - 1]?.albaran
       ? `<tr class="grupo"><td colspan="5">Albarán ${esc(l.albaran)}${l.albaran_fecha ? ` del ${fechaEs(l.albaran_fecha)}` : ''}</td></tr>` : ''
     const falta = l.cantidad === 0
     const notas = [l.cantidad < 0 ? 'Devolución' : l.cantidad !== l.cantidad_pedida ? `Pedido: ${cant.format(l.cantidad_pedida)} ${l.unidad}` : '', l.lote ? `Lote ${l.lote}` : '']

@@ -83,6 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         : await loadProfile(user)
 
       if (!active) return
+      // Ha salido mientras llegaba el perfil: no se abre ni queda nada guardado.
+      if (cerrada.current) { borrarSesion(); return }
       initialized = true
       profileRef.current = profile
       setState({ loading: false, user, session, profile })
@@ -113,8 +115,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [qc])
 
   const signIn: AuthContextValue['signIn'] = useCallback(async (email, password) => {
+    const salio = cerrada.current
     cerrada.current = false
     const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error && salio) { cerrada.current = true; borrarSesion() }
     return { error: error?.message ?? null }
   }, [])
 

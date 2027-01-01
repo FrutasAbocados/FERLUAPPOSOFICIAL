@@ -40,5 +40,19 @@ do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=(now() at 
  perform set_config('test.uid','',false);
  assert pg_temp.err4('select pedidos_wa_nave_catalogo()') like '%sin permiso%';
 end $$;
+-- Lo marcado como «Falta» no va en el papel y queda apuntado al cliente; si al final se sirve, se borra.
+do $$ declare c uuid:='00000000-0000-0000-0000-0000000000d9'; h date:=date '2027-01-02'; v uuid; r jsonb; a uuid; b uuid; begin
+ perform set_config('test.uid','00000000-0000-0000-0000-00000000000a',false);
+ insert into pedidos_wa(cliente_id,fecha,estado) values (c,h-1,'confirmado') returning id into v;
+ insert into pedidos_wa_lineas(pedido_id,orden,cantidad,unidad,producto_normalizado,producto_raw,precio) values (v,1,8,'unidad','Limon','x',2) returning id into a;
+ insert into pedidos_wa_lineas(pedido_id,orden,cantidad,unidad,producto_normalizado,producto_raw,precio) values (v,2,1.5,'kg','Lima','x',2) returning id into b;
+ perform pedidos_wa_nave_guardar(v,jsonb_build_array(jsonb_build_object('id',a,'cantidad',0),jsonb_build_object('id',b,'cantidad',2)));
+ assert (select descripcion='Debemos 8 ud Limon' and tipo='falta' and estado='pendiente' and fecha=h from incidencias where origen_pedido_id=v), (select descripcion from incidencias where origen_pedido_id=v);
+ r:=pedidos_wa_nave_documentos(v)->0;
+ assert jsonb_array_length(r->'lineas')=1 and r->'lineas'->0->>'id'=b::text and r->>'numero' is not null, r::text;
+ assert (select jsonb_array_length(documento->'lineas')=2 from facturacion_documentos where pedido_wa_id=v), 'el documento guardado lo conserva para poder corregirlo';
+ perform pedidos_wa_nave_guardar(v,jsonb_build_array(jsonb_build_object('id',a,'cantidad',8),jsonb_build_object('id',b,'cantidad',2)),1);
+ assert not exists (select 1 from incidencias where origen_pedido_id=v), 'servido: se borra';
+end $$;
 reset test.uid;
 select 'anadir ok';
