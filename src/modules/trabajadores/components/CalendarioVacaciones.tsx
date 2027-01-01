@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { eachDayOfInterval, endOfMonth, format, getDay, parseISO, startOfMonth } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { festivosMap } from '../lib/festivos'
+import { useFestivos } from '../lib/festivos'
 
 type Estado = 'pendiente' | 'aprobado' | 'disfrutado'
 
@@ -25,7 +25,7 @@ const TONO: Record<Estado, string> = {
 }
 
 export function CalendarioVacaciones({ anio, periodos }: Props) {
-  const festivos = useMemo(() => festivosMap(anio), [anio])
+  const festivos = useFestivos(anio)
 
   const diaToEstado = useMemo(() => {
     const m = new Map<string, Estado>()
