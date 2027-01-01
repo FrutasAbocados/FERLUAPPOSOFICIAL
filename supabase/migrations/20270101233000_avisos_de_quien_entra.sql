@@ -21,6 +21,12 @@ begin
         user_agent = excluded.user_agent,
         empleado_id = excluded.empleado_id,
         last_used_at = now()
+    -- Solo cambia de dueño quien tiene las claves de ese mismo navegador.
+    where push_subscriptions.user_id = auth.uid()
+       or (push_subscriptions.p256dh = excluded.p256dh and push_subscriptions.auth = excluded.auth)
   returning id into v_id;
+  if v_id is null then
+    raise exception 'Este aparato está apuntado con otras claves';
+  end if;
   return v_id;
 end; $function$;

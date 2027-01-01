@@ -126,7 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     cerrada.current = true
     // Los avisos son de quien ha entrado: el siguiente que use este móvil no debe recibirlos.
-    await conRed(() => desactivarPush(), 3000).catch(() => undefined)
+    // También sin conexión: este aparato se desapunta solo y el servidor lo borra en el siguiente envío.
+    await Promise.race([desactivarPush(), new Promise((ya) => setTimeout(ya, 3000))]).catch(() => undefined)
     // Sin conexión no se puede avisar al servidor, pero en el móvil se sale igual.
     await conRed(() => supabase.auth.signOut(), 4000).catch(() => undefined)
     borrarSesion()
