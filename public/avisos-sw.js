@@ -10,7 +10,8 @@ self.addEventListener('push', (event) => {
     badge: '/avocado-3d-192.png',
     tag: aviso.tag || aviso.tipo || undefined,
     renotify: Boolean(aviso.tag || aviso.tipo),
-    data: { url: aviso.url || '/' },
+    // El servidor manda '/': se abre en «Notificaciones», en el último aviso con ese título.
+    data: { url: aviso.url && aviso.url !== '/' ? aviso.url : aviso.titulo ? `/notificaciones?aviso=${encodeURIComponent(aviso.titulo)}` : '/notificaciones' },
   }))
 })
 

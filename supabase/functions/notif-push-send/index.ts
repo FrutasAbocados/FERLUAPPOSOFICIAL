@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
     cuerpo: notif.cuerpo ?? '',
     tipo: notif.tipo,
     tag: `notif-${notif.tipo}`,
-    url: `/notificaciones?id=${notif.id}`,
+    url: '/',
   })
 
   let enviadas = 0, errores = 0, invalidadas = 0

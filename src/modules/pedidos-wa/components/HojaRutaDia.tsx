@@ -57,11 +57,14 @@ function RutaRepartidor() {
         <p className="py-4 text-sm text-[var(--amber)]">{errorMessage(error)}</p>
       ) : (
         <>
+          {/* En papel sale siempre el reparto entero, lo pida quien lo pida y aunque hoy no lleve nada (Luis, 2-1-2027). */}
+          {rutas.some((r) => r.paradas.length) && (
+            <div className="flex justify-end"><BotonRuta key={clave(rutas, fecha)} rutas={rutas} generales={generales} fecha={fecha} texto="Imprimir toda la ruta" grande /></div>
+          )}
           {mia?.paradas.length ? (
             <div className="ao-panel" style={{ overflow: 'clip', borderLeft: '4px solid var(--mint)' }}>
               <div className="flex items-center gap-3 px-3 py-2.5">
                 <Resumen ruta={mia} />
-                <BotonRuta key={clave([mia], fecha)} rutas={[mia]} generales={generales} fecha={fecha} grande />
               </div>
               {mia.paradas.map((p, i) => <Parada key={p.id} pedido={p} n={i + 1} ultima={i === mia.paradas.length - 1} onAbrir={() => abrir(p)} />)}
             </div>
