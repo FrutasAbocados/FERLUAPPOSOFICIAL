@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { format, isToday, isYesterday, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { AvisoItem } from '@/modules/dashboard/components/AvisoItem'
@@ -13,19 +13,29 @@ function dia(iso: string): string {
   return isToday(d) ? 'Hoy' : isYesterday(d) ? 'Ayer' : format(d, "EEEE d 'de' MMMM", { locale: es })
 }
 
-/** Todos los avisos de los últimos 30 días. Desde el móvil se llega con `?id=` al aviso que se ha tocado. */
+/** Todos los avisos de los últimos 30 días. Desde el móvil se llega con `?aviso=` (el título) al que se ha tocado. */
 export function NotificacionesPage() {
   const [params] = useSearchParams()
-  const id = params.get('id')
+  const titulo = params.get('aviso')
+  const { key: clave } = useLocation()
   const { data, isPending, isError, refetch } = useNotificaciones()
   const { mutate: marcar } = useMarcarLeidas()
   const [soloSinLeer, setSoloSinLeer] = useState(false)
   const todas = data ?? []
   const sinLeer = todas.filter((n) => !n.leida)
-  const elegido = todas.find((n) => n.id === id)
+  const [abierto, setAbierto] = useState<{ clave: string; id: string | null } | null>(null)
+  const id = abierto?.clave === clave ? abierto.id : null
+  const elegido = id ? todas.find((n) => n.id === id) : undefined
   const hayElegido = !!elegido
   const porLeer = !!elegido && !elegido.leida
 
+  // Se busca en una lista recién pedida: en la guardada puede faltar, o haber otro más viejo con el mismo título.
+  useEffect(() => {
+    if (!titulo) return
+    let sigue = true
+    void refetch().then((r) => { if (sigue) setAbierto({ clave, id: r.data?.find((n) => n.titulo === titulo)?.id ?? null }) })
+    return () => { sigue = false }
+  }, [titulo, clave, refetch])
   useEffect(() => {
     if (id && hayElegido) document.getElementById(`aviso-${id}`)?.scrollIntoView({ block: 'center' })
   }, [id, hayElegido])
@@ -35,9 +45,9 @@ export function NotificacionesPage() {
   const visibles = soloSinLeer ? todas.filter((n) => !n.leida || n.id === id) : todas
   const dias: { titulo: string; avisos: Notificacion[] }[] = []
   for (const n of visibles) {
-    const titulo = dia(n.created_at)
-    if (dias.at(-1)?.titulo === titulo) dias.at(-1)!.avisos.push(n)
-    else dias.push({ titulo, avisos: [n] })
+    const cuando = dia(n.created_at)
+    if (dias.at(-1)?.titulo === cuando) dias.at(-1)!.avisos.push(n)
+    else dias.push({ titulo: cuando, avisos: [n] })
   }
 
   return (
@@ -53,7 +63,7 @@ export function NotificacionesPage() {
             </button>
           ))}
         </div>
-        {id && data && !hayElegido && <p role="status" className="text-sm text-[var(--amber)]">Ese aviso ya no está: tiene más de 30 días o ya se resolvió.</p>}
+        {titulo && abierto?.clave === clave && !hayElegido && <p role="status" className="text-sm text-[var(--amber)]">Ese aviso ya no está: tiene más de 30 días o ya se resolvió.</p>}
         {isPending && <p role="status" className="text-sm text-[var(--ink-dim)]">Cargando…</p>}
         {isError && !data && (
           <div role="alert" className="flex items-center gap-3 text-sm text-[var(--ink-dim)]">
