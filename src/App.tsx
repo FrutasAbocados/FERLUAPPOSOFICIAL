@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 
 const LoginPage         = lazy(() => import('@/pages/LoginPage').then(m => ({ default: m.LoginPage })))
 const HomePage          = lazy(() => import('@/pages/HomePage').then(m => ({ default: m.HomePage })))
+const NotificacionesPage = lazy(() => import('@/pages/NotificacionesPage').then(m => ({ default: m.NotificacionesPage })))
 const EnsayoPage        = lazy(() => import('@/pages/EnsayoPage').then(m => ({ default: m.EnsayoPage })))
 const NotFoundPage      = lazy(() => import('@/pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })))
 const ManagerPage       = lazy(() => import('@/modules/manager/ManagerPage').then(m => ({ default: m.ManagerPage })))
@@ -68,6 +69,7 @@ export default function App() {
               <Route element={<ProtectedRoute />}>
                 <Route element={<AppShell />}>
                   <Route index element={<Suspense fallback={<PageFallback />}><HomePage /></Suspense>} />
+                  <Route path="notificaciones" element={<Suspense fallback={<PageFallback />}><NotificacionesPage /></Suspense>} />
                   <Route path="ensayo" element={<Suspense fallback={<PageFallback />}><EnsayoPage /></Suspense>} />
                   <Route element={<ProtectedRoute module="manager" />}>
                     <Route path="manager" element={<Suspense fallback={<PageFallback />}><ManagerPage /></Suspense>} />

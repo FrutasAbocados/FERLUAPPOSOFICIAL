@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/shared/lib/supabase'
+import { errorMessage } from '@/shared/lib/errors'
+import { toast } from '@/shared/lib/toast'
 import { INCENTIVOS_TRABAJADORES_VISIBLES, esNotificacionIncentivos } from '@/modules/trabajadores/lib/features'
 
 export type NotificacionTipo =
@@ -23,12 +25,16 @@ export interface Notificacion {
   cuerpo: string | null
   payload: Record<string, unknown>
   created_at: string
+  leida: boolean
+  /** Día de reparto del pedido del que habla, si sigue existiendo. */
+  pedido_dia: string | null
 }
 
+const CLAVE = ['notificaciones']
+
 export function useNotificaciones() {
-  const qc = useQueryClient()
   const query = useQuery({
-    queryKey: ['notificaciones'],
+    queryKey: CLAVE,
     queryFn: async (): Promise<Notificacion[]> => {
       const { data, error } = await supabase.rpc('notificaciones_listar')
       if (error) throw error
@@ -36,20 +42,6 @@ export function useNotificaciones() {
     },
     staleTime: 60_000,
   })
-
-  // Realtime: reemplaza el polling 30s. RLS sigue aplicando sobre el canal —
-  // cada cliente sólo recibe eventos de filas que puede SELECT.
-  useEffect(() => {
-    const channel = supabase
-      .channel('notificaciones-rt')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'notificaciones' },
-        () => { qc.invalidateQueries({ queryKey: ['notificaciones'] }) },
-      )
-      .subscribe()
-    return () => { supabase.removeChannel(channel) }
-  }, [qc])
 
   if (INCENTIVOS_TRABAJADORES_VISIBLES || !query.data) return query
 
@@ -59,27 +51,40 @@ export function useNotificaciones() {
   }
 }
 
-// Descartar = DELETE de la fila. No es "marcar leída" — pierde trazabilidad.
-// Si en el futuro hace falta historial, mover a soft delete con `descartada_at`.
-export function useDescartarNotif() {
+/** Avisos al momento. Se usa una sola vez, en el armazón: el canal no admite dos suscripciones. */
+export function useNotificacionesEnVivo() {
   const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from('notificaciones').delete().eq('id', id)
-      if (error) throw error
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['notificaciones'] }),
-  })
+  useEffect(() => {
+    const refrescar = () => { void qc.invalidateQueries({ queryKey: CLAVE }) }
+    // RLS sigue aplicando sobre el canal: cada cuenta solo recibe lo que puede leer.
+    const channel = supabase
+      .channel('notificaciones-rt')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notificaciones' }, refrescar)
+      .subscribe()
+    // Con el móvil bloqueado el canal se corta: al volver se vuelve a pedir.
+    const alVolver = () => { if (document.visibilityState === 'visible') refrescar() }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => {
+      document.removeEventListener('visibilitychange', alVolver)
+      void supabase.removeChannel(channel)
+    }
+  }, [qc])
 }
 
-export function useDescartarTodas() {
+/** Leído solo para quien lo marca. El aviso sigue en el historial 30 días. */
+export function useMarcarLeidas() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (ids: string[]) => {
       if (ids.length === 0) return
-      const { error } = await supabase.from('notificaciones').delete().in('id', ids)
+      const { error } = await supabase.rpc('notificaciones_marcar_leidas', { p_ids: ids })
       if (error) throw error
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['notificaciones'] }),
+    onMutate: async (ids) => {
+      await qc.cancelQueries({ queryKey: CLAVE })
+      qc.setQueryData<Notificacion[]>(CLAVE, (l) => l?.map((n) => (ids.includes(n.id) ? { ...n, leida: true } : n)))
+    },
+    onError: (e) => toast({ title: 'No se ha podido marcar como leída', description: errorMessage(e), variant: 'error' }),
+    onSettled: () => qc.invalidateQueries({ queryKey: CLAVE }),
   })
 }
