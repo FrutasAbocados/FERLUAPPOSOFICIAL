@@ -3,6 +3,9 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEmisionPropiaActiva } from '@/modules/pedidos-wa/lib/nave'
+import { CampanaAvisos } from '@/modules/dashboard/components/CampanaAvisos'
+import { useNotificacionesEnVivo } from '@/modules/dashboard/lib/notificaciones'
+import { useAbrirDesdeAviso } from '@/shared/lib/abrir-aviso'
 import { ColaComprasBarra } from '@/modules/pedidos-wa/components/ColaComprasBarra'
 import { AvisoLegalGate } from '@/modules/trabajadores/components/AvisoLegalGate'
 import { ColaEnvio } from '@/modules/trabajadores/components/ColaEnvio'
@@ -202,6 +205,8 @@ export function AppShell() {
   const isGestorGedofu = role === 'gestor_gedofu'
   const isAdmin = role === 'admin_full' || role === 'admin_op'
   const qc = useQueryClient()
+  useNotificacionesEnVivo()
+  useAbrirDesdeAviso()
   const preload = useCallback((to: string) => {
     PRELOADERS[to]?.()
     if (to === '/manager' && role && canAccess('manager', role)) {
@@ -311,6 +316,7 @@ export function AppShell() {
               Dashboard
             </NavLink>
           )}
+          {!isGestorGedofu && <CampanaAvisos enMenu />}
 
           {visible.map((m) => (
             <NavLink
@@ -415,7 +421,7 @@ export function AppShell() {
             >
               Abocados
             </Link>
-            {esEquipo ? <span className="truncate text-sm text-[var(--ink-dim)]">{profile?.display_name}</span> : <div className="flex items-center gap-1">
+            {esEquipo ? <div className="flex min-w-0 items-center gap-1"><span className="truncate text-sm text-[var(--ink-dim)]">{profile?.display_name}</span><CampanaAvisos /></div> : <div className="flex items-center gap-1">
               {equipo.length > 0 && (
                 <button
                   type="button"
@@ -448,6 +454,7 @@ export function AppShell() {
                   Socios
                 </button>
               )}
+              {!isGestorGedofu && <CampanaAvisos />}
               <button
                 type="button"
                 onClick={() => void signOut()}

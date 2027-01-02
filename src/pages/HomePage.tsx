@@ -7,7 +7,7 @@ import {
   ChevronDown, ArrowRight, ReceiptText,
   type LucideIcon,
 } from 'lucide-react'
-import { format, formatDistanceToNow, parseISO } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useAuth } from '@/shared/auth/useAuth'
 import { eurosShort } from '@/shared/lib/format'
@@ -26,8 +26,8 @@ const BriefingDiarioCard = lazy(() =>
 const PushCTA = lazy(() =>
   import('@/modules/dashboard/components/NotificacionesPanel').then(m => ({ default: m.PushCTA }))
 )
-const NotificacionesPanel = lazy(() =>
-  import('@/modules/dashboard/components/NotificacionesPanel').then(m => ({ default: m.NotificacionesPanel }))
+const AvisosSinLeer = lazy(() =>
+  import('@/modules/dashboard/components/NotificacionesPanel').then(m => ({ default: m.AvisosSinLeer }))
 )
 const InicioEquipo = lazy(() =>
   import('@/modules/trabajadores/components/InicioEquipo').then(m => ({ default: m.InicioEquipo }))
@@ -49,11 +49,6 @@ import {
   useDescartarAlerta,
   useRestaurarTodas,
 } from '@/modules/dashboard/lib/dismiss'
-import {
-  useNotificaciones,
-  useDescartarNotif,
-  useDescartarTodas as useDescartarTodasNotif,
-} from '@/modules/dashboard/lib/notificaciones'
 
 const eur = eurosShort
 const fmt = (d: string | null) =>
@@ -397,9 +392,7 @@ function HomeAdmin() {
           </div>
         </div>
 
-        {/* ── NOTIFICACIONES — tira horizontal full-width debajo del grid ── */}
-        <NotifStrip />
-        <Suspense fallback={null}><div className="mt-3"><PushCTA inline /></div></Suspense>
+        <Suspense fallback={null}><div className="mt-6 space-y-3"><AvisosSinLeer /><PushCTA inline /></div></Suspense>
       </div>
     </div>
   )
@@ -417,79 +410,9 @@ function HomeEmpleado() {
             <RuletaPremiosSelfCard compact />
           </>
         )}
-        <NotificacionesPanel />
+        <AvisosSinLeer />
+        <PushCTA inline />
       </Suspense>
-    </div>
-  )
-}
-
-// ── Tira de notificaciones horizontal ────────────────────────────────────────
-
-const DEPRIO_TIPOS = new Set(['neutral_ia', 'puntos_dia'])
-
-function notifDotColor(tipo: string): string {
-  if (tipo === 'penalizacion_ia' || tipo === 'vacaciones_denegada') return 'var(--coral)'
-  if (tipo === 'vacaciones_solicitada') return 'var(--amber)'
-  return 'var(--mint)'
-}
-
-function NotifStrip() {
-  const { data: notifs = [], isLoading } = useNotificaciones()
-  const descartar      = useDescartarNotif()
-  const descartarTodas = useDescartarTodasNotif()
-
-  const sorted = [...notifs].sort((a, b) => {
-    const aD = DEPRIO_TIPOS.has(a.tipo) ? 1 : 0
-    const bD = DEPRIO_TIPOS.has(b.tipo) ? 1 : 0
-    if (aD !== bD) return aD - bD
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  })
-  const visible = sorted.slice(0, 4)
-
-  if (isLoading || visible.length === 0) return null
-
-  return (
-    <div className="mt-6">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="label-caps">Notificaciones</h2>
-        <button
-          type="button"
-          onClick={() => descartarTodas.mutate(notifs.map(n => n.id))}
-          disabled={descartarTodas.isPending}
-          className="text-[11px] text-[var(--ink-mute)] transition-colors hover:text-[var(--ink)]"
-        >
-          descartar todas
-        </button>
-      </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {visible.map(n => {
-          const dot = notifDotColor(n.tipo)
-          return (
-            <div
-              key={n.id}
-              className="group flex items-center gap-2.5 rounded-[var(--radius-lg)] border border-[var(--line)] px-3 py-2.5"
-              style={{ background: 'rgba(18,26,24,.55)' }}
-            >
-              <div
-                className="h-1.5 w-1.5 shrink-0 rounded-full"
-                style={{ background: dot, boxShadow: `0 0 5px ${dot}` }}
-              />
-              <span className="min-w-0 flex-1 truncate text-xs text-[var(--ink)]">{n.titulo}</span>
-              <span className="shrink-0 whitespace-nowrap text-[10px] text-[var(--ink-mute)]">
-                {formatDistanceToNow(new Date(n.created_at), { locale: es })}
-              </span>
-              <button
-                type="button"
-                onClick={() => descartar.mutate(n.id)}
-                disabled={descartar.isPending}
-                className="shrink-0 text-[var(--ink-mute)] opacity-0 transition-opacity hover:text-[var(--ink)] group-hover:opacity-100"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-          )
-        })}
-      </div>
     </div>
   )
 }

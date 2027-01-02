@@ -1,69 +1,29 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, Calendar, CheckCircle2, MessageSquare, Smartphone, Star, ThumbsUp, X, XCircle } from 'lucide-react'
-import { formatDistanceToNow, parseISO } from 'date-fns'
-import { es } from 'date-fns/locale'
-import { useNotificaciones, useDescartarNotif, useDescartarTodas, type Notificacion, type NotificacionTipo } from '../lib/notificaciones'
+import { Link } from 'react-router-dom'
+import { Bell, BellOff, Smartphone } from 'lucide-react'
+import { useMarcarLeidas, useNotificaciones } from '../lib/notificaciones'
+import { AvisoItem } from './AvisoItem'
 import { activarPush, desactivarPush, estadoPush, registrarSW, type PushEstado } from '@/shared/lib/push'
 
-const ICONOS: Record<string, { Icon: typeof Bell; color: string; bg: string }> = {
-  vacaciones_solicitada: { Icon: Calendar,      color: 'text-[var(--amber)]', bg: 'bg-[oklch(30%_.10_70_/_0.25)]' },
-  vacaciones_aprobada:   { Icon: CheckCircle2,  color: 'text-[var(--mint)]',  bg: 'bg-[var(--mint-glow)]' },
-  vacaciones_denegada:   { Icon: XCircle,       color: 'text-[var(--coral)]', bg: 'bg-[oklch(30%_.12_25_/_0.22)]' },
-  puntos_dia:            { Icon: Star,          color: 'text-[var(--amber)]', bg: 'bg-[oklch(30%_.10_70_/_0.25)]' },
-  tarea_completada:      { Icon: CheckCircle2,  color: 'text-[var(--mint)]',  bg: 'bg-[var(--mint-glow)]' },
-  motivacion_ia:         { Icon: ThumbsUp,      color: 'text-[var(--sky)]',   bg: 'bg-[oklch(30%_.10_235_/_0.22)]' },
-  penalizacion_ia:       { Icon: MessageSquare, color: 'text-[var(--coral)]', bg: 'bg-[oklch(30%_.12_25_/_0.22)]' },
-  neutral_ia:            { Icon: MessageSquare, color: 'text-[var(--ink-dim)]', bg: 'bg-[rgba(255,255,255,.04)]' },
-}
-
-function iconoPara(tipo: NotificacionTipo) {
-  return ICONOS[tipo] ?? { Icon: Bell, color: 'text-[var(--ink-dim)]', bg: 'bg-[rgba(255,255,255,.04)]' }
-}
-
-export function NotificacionesPanel() {
-  const { data, isLoading } = useNotificaciones()
-  const descartar = useDescartarNotif()
-  const descartarTodas = useDescartarTodas()
-
-  if (isLoading) return null
-  // Si no hay notifs PERO el push no está activo, mostramos solo CTA pequeño
-  const sinNotifs = !data || data.length === 0
-
-  if (sinNotifs) {
-    return <PushCTA inline />
-  }
+/** En Inicio solo lo que falta por leer; el resto está en «Notificaciones». */
+export function AvisosSinLeer() {
+  const { data } = useNotificaciones()
+  const marcar = useMarcarLeidas()
+  const sinLeer = data?.filter((n) => !n.leida) ?? []
+  if (sinLeer.length === 0) return null
 
   return (
-    <section className="ao-card">
-      <header className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="ao-icon-tile h-8 w-8">
-            <Bell className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-sm font-medium text-[var(--ink)]">Notificaciones</h2>
-            <p className="text-xs text-[var(--ink-mute)]">{data.length} pendiente{data.length === 1 ? '' : 's'}</p>
-          </div>
-        </div>
-        {data.length > 1 && (
-          <button
-            type="button"
-            onClick={() => descartarTodas.mutate(data.map(n => n.id))}
-            disabled={descartarTodas.isPending}
-            className="text-xs font-medium text-[var(--mint)] hover:underline disabled:opacity-50"
-          >
-            Descartar todas
-          </button>
-        )}
+    <section>
+      <header className="mb-2 flex min-h-11 items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-medium text-[var(--ink)]">
+          <Bell className="h-4 w-4 text-[var(--mint)]" /> Notificaciones
+          <span className="text-xs text-[var(--ink-mute)]">{sinLeer.length} sin leer</span>
+        </h2>
+        <Link to="/notificaciones" className="flex min-h-11 items-center text-xs font-medium text-[var(--mint)]">Ver todas</Link>
       </header>
-
       <ul className="space-y-1.5">
-        {data.map(n => (
-          <NotifItem key={n.id} n={n} onClose={() => descartar.mutate(n.id)} />
-        ))}
+        {sinLeer.slice(0, 4).map((n) => <AvisoItem key={n.id} n={n} onLeida={() => marcar.mutate([n.id])} />)}
       </ul>
-
-      <PushCTA />
     </section>
   )
 }
@@ -141,38 +101,5 @@ export function PushCTA({ inline }: { inline?: boolean }) {
       </button>
       {error && <p className="ao-text-danger text-[10px]">{error}</p>}
     </div>
-  )
-}
-
-function NotifItem({ n, onClose }: { n: Notificacion; onClose: () => void }) {
-  const { Icon, color, bg } = iconoPara(n.tipo)
-  const cuando = (() => {
-    try { return formatDistanceToNow(parseISO(n.created_at), { locale: es, addSuffix: true }) }
-    catch { return '' }
-  })()
-
-  return (
-    <li className="group flex items-start gap-3 rounded-lg border border-transparent px-2 py-2 transition hover:border-[var(--color-border)] hover:bg-[var(--color-surface-2,_#fafafa)]">
-      <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${bg}`}>
-        <Icon className={`h-4 w-4 ${color}`} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 text-sm font-medium leading-snug text-[var(--color-ink)]">{n.titulo}</p>
-          <span className="shrink-0 text-[10px] uppercase tracking-wide text-[var(--color-ink-3)]">{cuando}</span>
-        </div>
-        {n.cuerpo && (
-          <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--ink-dim)]">{n.cuerpo}</p>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Marcar leída"
-        className="shrink-0 rounded p-1 text-[var(--ink-mute)] opacity-0 transition hover:bg-[rgba(255,255,255,.04)] hover:text-[var(--ink)] group-hover:opacity-100"
-      >
-        <X className="h-3.5 w-3.5" />
-      </button>
-    </li>
   )
 }

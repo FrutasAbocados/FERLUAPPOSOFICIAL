@@ -21,8 +21,19 @@ self.addEventListener('notificationclick', (event) => {
     const abiertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const app = abiertas[0]
     if (!app) return self.clients.openWindow(url.href)
-    await app.focus()
-    // Si ya está abierta no se recarga: puede haber un pedido a medias.
-    if (url.pathname !== '/' && new URL(app.url).pathname !== url.pathname) await app.navigate(url.href).catch(() => undefined)
+    await app.focus().catch(() => undefined)
+    if (url.pathname === '/') return
+    // La app abierta cambia de pantalla sin recargar; si no contesta (versión vieja o dormida), se carga la dirección.
+    if (await pedirQueAbra(app, url.pathname + url.search)) return
+    await app.navigate(url.href).catch(() => self.clients.openWindow(url.href))
   })())
 })
+
+function pedirQueAbra(app, url) {
+  return new Promise((resolve) => {
+    const canal = new MessageChannel()
+    const fin = setTimeout(() => resolve(false), 1500)
+    canal.port1.onmessage = () => { clearTimeout(fin); resolve(true) }
+    app.postMessage({ tipo: 'abrir-aviso', url }, [canal.port2])
+  })
+}
